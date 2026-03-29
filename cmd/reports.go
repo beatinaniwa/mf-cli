@@ -2,10 +2,14 @@ package cmd
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"strings"
 
 	"github.com/beatinaniwa/mf-cli/internal/api"
 	"github.com/beatinaniwa/mf-cli/internal/config"
+	"github.com/beatinaniwa/mf-cli/internal/formatter"
+	"github.com/beatinaniwa/mf-cli/internal/output"
 	"github.com/beatinaniwa/mf-cli/internal/validate"
 	"github.com/spf13/cobra"
 )
@@ -111,7 +115,18 @@ var tbPLCmd = &cobra.Command{
 			exitError(err, 2)
 		}
 
-		outputResult(data, nil)
+		var tableRenderer func([]byte)
+		if fields == "" {
+			tableRenderer = func(data []byte) {
+				headers, rows, err := formatter.FormatPL(data)
+				if err != nil {
+					output.PrintError(os.Stderr, fmt.Sprintf("failed to format PL: %s", err), 0, "", nil, "")
+					os.Exit(1)
+				}
+				output.PrintTable(os.Stdout, headers, rows)
+			}
+		}
+		outputResult(data, tableRenderer)
 	},
 }
 
