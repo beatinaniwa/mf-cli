@@ -79,7 +79,7 @@ func BuildAuthURL(cfg *config.Config, codeChallenge, state string, scopes []stri
 	params := url.Values{
 		"response_type":         {"code"},
 		"client_id":             {cfg.ClientID},
-		"redirect_uri":          {fmt.Sprintf("http://localhost:%d/callback", cfg.AuthPort)},
+		"redirect_uri":          {fmt.Sprintf("http://127.0.0.1:%d/callback", cfg.AuthPort)},
 		"scope":                 {strings.Join(scopes, " ")},
 		"code_challenge":        {codeChallenge},
 		"code_challenge_method": {"S256"},
@@ -93,7 +93,7 @@ func ExchangeCode(ctx context.Context, cfg *config.Config, code, codeVerifier st
 	data := url.Values{
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
-		"redirect_uri":  {fmt.Sprintf("http://localhost:%d/callback", cfg.AuthPort)},
+		"redirect_uri":  {fmt.Sprintf("http://127.0.0.1:%d/callback", cfg.AuthPort)},
 		"client_id":     {cfg.ClientID},
 		"code_verifier": {codeVerifier},
 	}

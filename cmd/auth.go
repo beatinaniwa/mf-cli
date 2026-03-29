@@ -42,8 +42,15 @@ var authLoginCmd = &cobra.Command{
 		scopes := auth.DefaultScopes
 		if envScopes := os.Getenv("MF_SCOPES"); envScopes != "" {
 			scopes = strings.Split(envScopes, " ")
-		} else if loginScopes == "all" {
-			scopes = auth.AllScopes
+		} else {
+			switch loginScopes {
+			case "read":
+				scopes = auth.DefaultScopes
+			case "all":
+				scopes = auth.AllScopes
+			default:
+				exitError(fmt.Errorf("unsupported --scopes value %q: must be \"read\" or \"all\"", loginScopes), 1)
+			}
 		}
 
 		// Generate PKCE parameters.

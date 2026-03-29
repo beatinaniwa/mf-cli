@@ -53,7 +53,7 @@ func StartCallbackServerAsync(port int, state string) (<-chan CallbackResult, er
 	})
 
 	srv := &http.Server{
-		Addr:    fmt.Sprintf("localhost:%d", port),
+		Addr:    fmt.Sprintf("127.0.0.1:%d", port),
 		Handler: mux,
 	}
 
@@ -119,7 +119,7 @@ func StartCallbackServer(port int, state string) (string, error) {
 	})
 
 	srv := &http.Server{
-		Addr:    fmt.Sprintf("localhost:%d", port),
+		Addr:    fmt.Sprintf("127.0.0.1:%d", port),
 		Handler: mux,
 	}
 
