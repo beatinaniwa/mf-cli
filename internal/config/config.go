@@ -34,7 +34,11 @@ func Load() (*Config, error) {
 	cfg.ConfigDir = configDir
 
 	configFile := filepath.Join(configDir, "config.json")
-	if data, err := os.ReadFile(configFile); err == nil {
+	data, err := os.ReadFile(configFile)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("reading %s: %w", configFile, err)
+	}
+	if err == nil {
 		if err := json.Unmarshal(data, cfg); err != nil {
 			return nil, fmt.Errorf("parsing %s: %w", configFile, err)
 		}

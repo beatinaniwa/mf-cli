@@ -125,6 +125,9 @@ func RefreshAccessToken(ctx context.Context, cfg *config.Config, token *Token) (
 		return nil, fmt.Errorf("parsing refresh response: %w", err)
 	}
 	newToken.SetExpiryFromExpiresIn()
+	if newToken.RefreshToken == "" {
+		newToken.RefreshToken = token.RefreshToken
+	}
 	return &newToken, nil
 }
 
