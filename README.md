@@ -46,7 +46,7 @@ make build  # ./mf が生成されます
 
 ### 1. APIクレデンシャルの取得
 
-[マネーフォワード クラウド API](https://api.biz.moneyforward.com/) でアプリケーションを登録し、クライアントIDを取得してください。
+[マネーフォワード クラウド API](https://biz.moneyforward.com/support/account/guide/others/ot09.html) でアプリケーションを登録し、クライアントIDを取得してください。
 
 **リダイレクトURIの登録が必要です:**
 
