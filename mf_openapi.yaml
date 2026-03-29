@@ -1,0 +1,5346 @@
+openapi: 3.0.3
+info:
+  contact:
+    name: ca_public_api
+    url: https://api-accounting.moneyforward.com
+  description: |
+    # 基本情報
+    当社との提携パートナーを除き、個別のお問い合わせへの対応や技術サポートの提供は原則として行っておりませんので、あらかじめご了承ください。<br />
+
+    # リリースノート
+    APIの新機能や重要な変更は[リリースノート](/release-notes)でお知らせいたします。<br />
+    最新情報を受け取るため、[RSSフィード](/rss.xml)の購読を推奨いたします。<br />
+
+    # API仕様書のダウンロード
+    生成AIへのインプット情報として本仕様書のテキスト情報(yaml形式)が必要な場合は<a download href="/v3/openapi.yaml">こちら</a>からダウンロードしてください。<br />
+
+    # 認証
+    全てのAPIは、OAuth 2.0 を 用いて認証と認可を行います。<br />
+    OAuth 2.0に従って、アクセストークンを取得してください。<br />
+    取得したアクセストークンを Bearer Tokenとして Authorization Headerに付与する事で、APIリクエストが可能になります。<br />
+
+    # エラーレスポンス
+    全てのAPIは3種類のステータスコード（2xx, 4xx, 5xx）を返却します。<br />
+    4xx, 5xx の場合は共通のレスポンスフォーマットでエラー用のレスポンスボディを返却します。<br />
+    エラーレスポンスにはエラーと同じ数の要素を含む配列が用意され、それぞれエラーの種別である code とエラー内容の message を含みます。<br />
+
+    # Rate limiter
+    [ドキュメントのリンク](/rate_limiter)
+  title: CA PUBLIC REST API
+  version: 3.0.0
+servers:
+  - description: 本番環境
+    url: https://api-accounting.moneyforward.com
+tags:
+  - description: 勘定科目API
+    name: Accounts
+  - description: 事業者情報API
+    name: Office
+  - description: 仕訳帳API
+    name: Journals
+  - description: 証憑API
+    name: Vouchers
+  - description: 部門API
+    name: Departments
+  - description: 税区分API
+    name: Taxes
+  - description: 補助科目API
+    name: SubAccounts
+  - description: 残高試算表（BS）取得API
+    name: TrialBalanceBalanceSheet
+  - description: 残高試算表（PL）取得API
+    name: TrialBalanceProfitLoss
+  - description: 推移表（BS）取得API
+    name: TransitionBalanceSheet
+  - description: 推移表（PL）取得API
+    name: TransitionProfitLoss
+  - description: 取引先API
+    name: TradePartners
+  - description: 連携サービスAPI
+    name: ConnectedAccounts
+  - description: 明細API
+    name: Transactions
+paths:
+  /api/v3/accounts:
+    get:
+      deprecated: false
+      description: 勘定科目を取得します。
+      operationId: getAccounts
+      parameters:
+        - description: nil
+          in: query
+          name: available
+          required: false
+          schema:
+            example: true
+            type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse400'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/accounts.read
+      summary: 勘定科目の取得
+      tags:
+        - Accounts
+  /api/v3/connected_accounts:
+    get:
+      deprecated: false
+      description: 連携サービスを取得します。
+      operationId: getConnectedAccounts
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectedAccountsResponse'
+          description: 成功
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/connected_account.read
+      summary: 連携サービスの取得
+      tags:
+        - ConnectedAccounts
+  /api/v3/offices:
+    get:
+      description: |-
+        事業者情報と会計期間を取得します。<br />
+        複数の会計期間が存在する場合、`accounting_periods`が配列で返却されます。<br />
+        会計期間は開始日の降順で出力され、会計期間がない場合はエラーが発生します。
+      operationId: currentOffice
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Office'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse400'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse409'
+          description: 状態が不正でリクエストを処理できない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/offices.read
+      summary: 事業者情報の取得
+      tags:
+        - Office
+  /api/v3/journals:
+    get:
+      deprecated: false
+      description: |-
+        会計期間や仕訳日付などの条件を指定して、仕訳一覧を取得します。<br />
+        start_date または end_dateのいずれかを指定する必要があります。指定された日付が含まれる会計期間の仕訳のみが返却されます。
+      operationId: getJournals
+      parameters:
+        - description: 対象期間の開始日を指定します。各仕訳の取引日が基準になります。
+          in: query
+          name: start_date
+          required: false
+          schema:
+            example: '2022-04-01'
+            format: date
+            type: string
+        - description: 対象期間の終了日を指定します。各仕訳の取引日が基準になります。
+          in: query
+          name: end_date
+          required: false
+          schema:
+            example: '2023-03-31'
+            format: date
+            type: string
+        - description: |-
+            勘定科目ID<br />
+            指定された勘定科目を借方貸方のいずれかに持つ仕訳のみが返却されます。
+          in: query
+          name: account_id
+          required: false
+          schema:
+            type: string
+        - description: |-
+            未実現の仕訳であるかを指定するフラグ<br />
+            指定しない場合は全ての仕訳が返却されます。
+          in: query
+          name: is_realized
+          required: false
+          schema:
+            example: false
+            type: boolean
+        - description: ページ番号
+          in: query
+          name: page
+          required: false
+          schema:
+            default: 1
+            example: 2
+            minimum: 1
+            type: integer
+            x-go-type: uint64
+        - description: 1ページあたりの件数
+          in: query
+          name: per_page
+          required: false
+          schema:
+            default: 10
+            example: 10
+            maximum: 10000
+            minimum: 1
+            type: integer
+            x-go-type: uint64
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetJournalsResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/getJournals_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/journal.read
+      summary: 仕訳一覧の取得
+      tags:
+        - Journals
+    post:
+      deprecated: false
+      description: 仕訳を作成します。
+      operationId: postJournals
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRUDJournalRequest'
+        description: リクエストボディ
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRUDJournalResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/getJournals_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/journal.write
+      summary: 仕訳の作成
+      tags:
+        - Journals
+  /api/v3/journals/{id}:
+    delete:
+      deprecated: false
+      description: 指定された仕訳IDを持つ現在の事業者内の特定の仕訳を削除します。
+      operationId: deleteJournals
+      parameters:
+        - description: 必要なIDを指定します。
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/getJournals_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/journal.write
+      summary: 仕訳の削除
+      tags:
+        - Journals
+    get:
+      deprecated: false
+      description: 指定された仕訳IDで現在の事業者の特定の仕訳を返します。
+      operationId: getJournalById
+      parameters:
+        - description: 必要なIDを指定します。
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRUDJournalResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/getJournals_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/journal.read
+      summary: 仕訳の取得
+      tags:
+        - Journals
+    put:
+      deprecated: false
+      description: 指定された仕訳IDを使用して、現在の事業者の特定の仕訳を更新します。
+      operationId: putJournals
+      parameters:
+        - description: 必要なIDを指定します。
+          in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CRUDJournalRequest'
+        description: リクエストボディ
+        required: true
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CRUDJournalResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/getJournals_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/journal.write
+      summary: 仕訳の更新
+      tags:
+        - Journals
+  /api/v3/vouchers:
+    delete:
+      deprecated: false
+      description: 仕訳と証憑の関連付けを解除します。
+      operationId: deleteVouchers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteVouchersRequest'
+        description: リクエストボディ
+        required: true
+      responses:
+        '204':
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/postVouchers_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoucherErrorResponse'
+          description: 指定された証憑が見つかりません
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/voucher.write
+      summary: 証憑の添付解除
+      tags:
+        - Vouchers
+    post:
+      deprecated: false
+      description: 証憑を新規に保存します。<br>詳細は<a href="/specs/vouchers">こちらのドキュメント</a>をご覧ください。
+      operationId: postVouchers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostVouchersRequest'
+        description: リクエストボディ
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostVouchersResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/postVouchers_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/voucher.write
+      summary: 証憑の新規保存
+      tags:
+        - Vouchers
+  /api/v3/transactions:
+    post:
+      deprecated: false
+      description: 明細を作成します。
+      operationId: postTransactions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostTransactionsRequest'
+        description: リクエストボディ
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostTransactionsResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionErrorResponse'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/transaction.write
+      summary: 明細の作成
+      tags:
+        - Transactions
+  /api/v3/departments:
+    get:
+      deprecated: false
+      description: 部門を取得します。
+      operationId: getDepartments
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse400'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/departments.read
+      summary: 部門の取得
+      tags:
+        - Departments
+  /api/v3/taxes:
+    get:
+      deprecated: false
+      description: 税区分を取得します。
+      operationId: getTaxes
+      parameters:
+        - description: nil
+          in: query
+          name: available
+          required: false
+          schema:
+            example: true
+            type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaxResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse400'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/taxes.read
+      summary: 税区分の取得
+      tags:
+        - Taxes
+  /api/v3/sub_accounts:
+    get:
+      deprecated: false
+      description: 補助科目を取得します。
+      operationId: getSubAccounts
+      parameters:
+        - description: 勘定科目ID
+          in: query
+          name: account_id
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubAccountResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse400'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/accounts.read
+      summary: 補助科目の取得
+      tags:
+        - SubAccounts
+  /api/v3/reports/trial_balance_bs:
+    get:
+      description: |-
+        残高試算表の貸借対照表を取得します。<br />
+        全ての項目の金額が0の勘定科目、補助科目と一部の決算書の項目は返却されません。<br />
+        残高試算表の columns は
+         
+         - opening_balance(前期残高)
+         - debit_amount(借方金額)
+         - credit_amount(貸方金額)
+         - closing_balance(期末残高)
+         - ratio(構成比)
+
+        が固定で返却されます。<br />
+
+        また、未実現仕訳は含まれず、常に全部門合計で集計されます。<br />
+
+        ratio(構成比) は分母が 0 の場合は算出不能として 0 ではなく null となります。<br />
+      operationId: getReportsTrialBalanceBalanceSheet
+      parameters:
+        - description: |-
+            会計年度を指定します。<br />
+            指定しない場合は最新の会計年度が使用されます。
+          example: 2022
+          in: query
+          name: fiscal_year
+          required: false
+          schema:
+            type: integer
+            x-go-type: uint64
+        - description: |-
+            対象会計年度の集計開始月を指定します。<br />
+            `fiscal_year` と組み合わせて集計開始月を指定できます。<br />
+            指定しない場合は会計年度の開始月が使用されます。
+          in: query
+          name: start_month
+          required: false
+          schema:
+            example: 2
+            type: integer
+        - description: |-
+            対象会計年度の集計終了月を指定します。<br />
+            `fiscal_year` と組み合わせて集計終了月を指定できます。<br />
+            指定しない場合は会計年度の終了月が使用されます。
+          in: query
+          name: end_month
+          required: false
+          schema:
+            example: 2
+            type: integer
+        - description: 対象期間の開始日を指定します。
+          in: query
+          name: start_date
+          required: false
+          schema:
+            example: '2022-04-01'
+            format: date
+            type: string
+        - description: 対象期間の終了日を指定します。
+          in: query
+          name: end_date
+          required: false
+          schema:
+            example: '2023-03-31'
+            format: date
+            type: string
+        - description: 勘定科目に紐づく補助科目の金額を取得するかどうかを指定します。
+          in: query
+          name: with_sub_accounts
+          required: false
+          schema:
+            default: false
+            example: true
+            type: boolean
+        - description: |-
+            税込で算出するかどうかを指定します。<br />
+            「事業者設定＞経理方式」が「税抜（内税）」の場合のみ指定可能です。<br />
+            「税込」および「税抜（別記）」の経理方式の場合、このパラメーターは無視されます。
+          in: query
+          name: include_tax
+          required: false
+          schema:
+            default: false
+            example: true
+            type: boolean
+        - description: |-
+            対象の仕訳の種別を指定します。<br />
+            決算整理仕訳を含める場合は、`adjusting_entry`を指定してください。
+          in: query
+          name: journal_types
+          required: false
+          schema:
+            example:
+              - journal_entry
+              - adjusting_entry
+            items:
+              enum:
+                - journal_entry
+                - adjusting_entry
+              type: string
+              x-go-type: string
+            type: array
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TBResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/getReportsTrialBalanceBalanceSheet_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/report.read
+      summary: 残高試算表の貸借対照表の取得
+      tags:
+        - TrialBalanceBalanceSheet
+  /api/v3/reports/trial_balance_pl:
+    get:
+      description: |-
+        残高試算表の損益計算書を取得します。<br />
+        全ての項目の金額が0の勘定科目、補助科目と一部の決算書の項目は返却されません。<br />
+        残高試算表の columns は
+         
+         - opening_balance(前期残高)
+         - debit_amount(借方金額)
+         - credit_amount(貸方金額)
+         - closing_balance(期末残高)
+         - ratio(構成比)
+
+        が固定で返却されます。<br />
+
+        また、未実現仕訳は含まれず、常に全部門合計で集計されます。<br />
+
+        ratio(構成比) は分母が 0 の場合は算出不能として 0 ではなく null となります。<br />
+      operationId: getReportsTrialBalanceProfitLoss
+      parameters:
+        - description: |-
+            会計年度を指定します。<br />
+            指定しない場合は最新の会計年度が使用されます。
+          example: 2022
+          in: query
+          name: fiscal_year
+          required: false
+          schema:
+            type: integer
+            x-go-type: uint64
+        - description: |-
+            対象会計年度の集計開始月を指定します。<br />
+            `fiscal_year` と組み合わせて集計開始月を指定できます。<br />
+            指定しない場合は会計年度の開始月が使用されます。
+          in: query
+          name: start_month
+          required: false
+          schema:
+            example: 2
+            type: integer
+        - description: |-
+            対象会計年度の集計終了月を指定します。<br />
+            `fiscal_year` と組み合わせて集計終了月を指定できます。<br />
+            指定しない場合は会計年度の終了月が使用されます。
+          in: query
+          name: end_month
+          required: false
+          schema:
+            example: 2
+            type: integer
+        - description: 対象期間の開始日を指定します。
+          in: query
+          name: start_date
+          required: false
+          schema:
+            example: '2022-04-01'
+            format: date
+            type: string
+        - description: 対象期間の終了日を指定します。
+          in: query
+          name: end_date
+          required: false
+          schema:
+            example: '2023-03-31'
+            format: date
+            type: string
+        - description: 勘定科目に紐づく補助科目の金額を取得するかどうかを指定します。
+          in: query
+          name: with_sub_accounts
+          required: false
+          schema:
+            default: false
+            example: true
+            type: boolean
+        - description: |-
+            税込で算出するかどうかを指定します。<br />
+            「事業者設定＞経理方式」が「税抜（内税）」の場合のみ指定可能です。<br />
+            「税込」および「税抜（別記）」の経理方式の場合、このパラメーターは無視されます。
+          in: query
+          name: include_tax
+          required: false
+          schema:
+            default: false
+            example: true
+            type: boolean
+        - description: |-
+            対象の仕訳の種別を指定します。<br />
+            決算整理仕訳を含める場合は、`adjusting_entry`を指定してください。
+          in: query
+          name: journal_types
+          required: false
+          schema:
+            example:
+              - journal_entry
+              - adjusting_entry
+            items:
+              enum:
+                - journal_entry
+                - adjusting_entry
+              type: string
+              x-go-type: string
+            type: array
+      responses:
+        '200':
+          content:
+            application/json:
+              example:
+                columns:
+                  - opening_balance
+                  - debit_amount
+                  - credit_amount
+                  - closing_balance
+                  - ratio
+                start_date: '2022-04-01'
+                created_at: '2023-07-05T15:54:43.446000+09:00'
+                report_type: trial_balance_pl
+                end_date: '2023-03-31'
+                rows:
+                  - name: 売上高合計
+                    rows:
+                      - name: 売上高
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 0
+                          - 1395134
+                          - 1395134
+                          - 98.1
+                      - name: 売上値引・返品
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 11092
+                          - 38502
+                          - -27410
+                          - -1.9
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 11092
+                      - 1433636
+                      - 1422544
+                      - 100
+                  - name: 売上原価
+                    rows:
+                      - name: 期首商品棚卸高
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 4350
+                          - 5000
+                          - -650
+                          - 0
+                      - name: 仕入高
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 134805
+                          - 21170
+                          - 113635
+                          - 8
+                      - name: 仕入値引・返品
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 22728
+                          - 2500
+                          - -20228
+                          - -1.4
+                      - name: 当期製品製造原価
+                        rows: []
+                        type: financial_statement_item
+                        values:
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                      - name: 他勘定振替高
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 0
+                          - 13680
+                          - 13680
+                          - 1
+                      - name: 期末商品棚卸高
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 8600
+                          - 39731
+                          - 31131
+                          - 2.2
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 170483
+                      - 82081
+                      - 88402
+                      - 6.2
+                  - name: 営業外費用合計
+                    rows:
+                      - name: 支払利息
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 5500
+                          - 33150
+                          - -27650
+                          - -1.9
+                      - name: 雑損失
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 6819
+                          - 0
+                          - 6819
+                          - 0.5
+                      - name: 売上割引
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 0
+                          - 22728
+                          - -22728
+                          - -1.6
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 12319
+                      - 55878
+                      - -43559
+                      - -3.1
+                  - name: 期末仕掛品棚卸高
+                    rows: []
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                  - name: 他勘定振替高
+                    rows: []
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                  - name: 当期製品製造原価
+                    rows: []
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+              schema:
+                $ref: '#/components/schemas/TBResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/getReportsTrialBalanceBalanceSheet_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/report.read
+      summary: 残高試算表の損益計算書の取得
+      tags:
+        - TrialBalanceProfitLoss
+  /api/v3/reports/transition_bs:
+    get:
+      description: |-
+        推移表の貸借対照表を取得します。<br />
+        現在は月次のみサポートされています。<br />
+        全ての項目の金額が0の勘定科目、補助科目と一部の決算書の項目は返却されません。<br />
+        また、未実現仕訳は含まれず、常に全部門合計で集計されます。<br />
+        推移表の columns は指定した期間の値が返却されます。<br />
+      operationId: getReportsTransitionBalanceSheet
+      parameters:
+        - description: |-
+            推移表の集計タイプを指定します。<br />
+            現在は 'monthly' のみがサポートされています。<br />
+            - monthly: 月次集計
+          in: query
+          name: type
+          required: true
+          schema:
+            enum:
+              - monthly
+            example: monthly
+            type: string
+        - description: |-
+            会計年度を指定します。<br />
+            指定しない場合は最新の会計年度が使用されます。
+          example: 2021
+          in: query
+          name: fiscal_year
+          required: false
+          schema:
+            type: integer
+            x-go-type: uint64
+        - description: |-
+            対象会計年度の集計開始月を指定します。<br />
+            `fiscal_year` と組み合わせて集計開始月を指定できます。<br />
+            指定しない場合は会計年度の開始月が使用されます。
+          in: query
+          name: start_month
+          required: false
+          schema:
+            example: 2
+            type: integer
+        - description: |-
+            対象会計年度の集計終了月を指定します。<br />
+            `fiscal_year` と組み合わせて集計終了月を指定できます。<br />
+            指定しない場合は会計年度の終了月が使用されます。
+          in: query
+          name: end_month
+          required: false
+          schema:
+            example: 2
+            type: integer
+        - description: 勘定科目に紐づく補助科目の金額を取得するかどうかを指定します。
+          in: query
+          name: with_sub_accounts
+          required: false
+          schema:
+            default: false
+            example: true
+            type: boolean
+        - description: |-
+            税込で算出するかどうかを指定します。<br />
+            「事業者設定＞経理方式」が「税抜（内税）」の場合のみ指定可能です。<br />
+            「税込」および「税抜（別記）」の経理方式の場合、このパラメーターは無視されます。
+          in: query
+          name: include_tax
+          required: false
+          schema:
+            default: false
+            example: true
+            type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransitionResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransitionErrorResponse'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/report.read
+      summary: 推移表の貸借対照表の取得
+      tags:
+        - TransitionBalanceSheet
+  /api/v3/reports/transition_pl:
+    get:
+      description: |-
+        推移表の損益計算書を取得します。<br />
+        現在は月次のみサポートされています。<br />
+        全ての項目の金額が0の勘定科目、補助科目と一部の決算書の項目は返却されません。<br />
+        また、未実現仕訳は含まれず、常に全部門合計で集計されます。<br />
+        推移表の columns は指定した期間の値が返却されます。<br />
+      operationId: getReportsTransitionProfitLoss
+      parameters:
+        - description: |-
+            推移表の集計タイプを指定します。<br />
+            現在は 'monthly' のみがサポートされています。<br />
+            - monthly: 月次集計
+          in: query
+          name: type
+          required: true
+          schema:
+            enum:
+              - monthly
+            example: monthly
+            type: string
+        - description: |-
+            会計年度を指定します。<br />
+            指定しない場合は最新の会計年度が使用されます。
+          example: 2021
+          in: query
+          name: fiscal_year
+          required: false
+          schema:
+            type: integer
+            x-go-type: uint64
+        - description: |-
+            対象会計年度の集計開始月を指定します。<br />
+            `fiscal_year` と組み合わせて集計開始月を指定できます。<br />
+            指定しない場合は会計年度の開始月が使用されます。
+          in: query
+          name: start_month
+          required: false
+          schema:
+            example: 2
+            type: integer
+        - description: |-
+            対象会計年度の集計終了月を指定します。<br />
+            `fiscal_year` と組み合わせて集計終了月を指定できます。<br />
+            指定しない場合は会計年度の終了月が使用されます。
+          in: query
+          name: end_month
+          required: false
+          schema:
+            example: 2
+            type: integer
+        - description: 勘定科目に紐づく補助科目の金額を取得するかどうかを指定します。
+          in: query
+          name: with_sub_accounts
+          required: false
+          schema:
+            default: false
+            example: true
+            type: boolean
+        - description: |-
+            税込で算出するかどうかを指定します。<br />
+            「事業者設定＞経理方式」が「税抜（内税）」の場合のみ指定可能です。<br />
+            「税込」および「税抜（別記）」の経理方式の場合、このパラメーターは無視されます。
+          in: query
+          name: include_tax
+          required: false
+          schema:
+            default: false
+            example: true
+            type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              example:
+                fiscal_year: 2022
+                columns:
+                  - '4'
+                  - '5'
+                  - '6'
+                  - '7'
+                  - '8'
+                  - '9'
+                  - '10'
+                  - '11'
+                  - '12'
+                  - '1'
+                  - '2'
+                  - '3'
+                  - settlement_balance
+                  - total
+                start_month: 4
+                created_at: '2023-07-05T17:38:23.750000+09:00'
+                report_type: transition_pl
+                end_month: 3
+                rows:
+                  - name: 売上高合計
+                    rows:
+                      - name: 売上高
+                        rows: null
+                        type: account
+                        values:
+                          - 25587
+                          - 9091
+                          - 293182
+                          - 0
+                          - 6910
+                          - 233091
+                          - 0
+                          - 818182
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 9091
+                          - 1395134
+                      - name: 売上値引・返品
+                        rows: null
+                        type: account
+                        values:
+                          - -9455
+                          - 0
+                          - -3955
+                          - -11819
+                          - 6910
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - -9091
+                          - -27410
+                    type: financial_statement_item
+                    values:
+                      - 35042
+                      - 9091
+                      - 297137
+                      - 11819
+                      - 0
+                      - 233091
+                      - 0
+                      - 818182
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 18182
+                      - 1422544
+                  - name: 売上原価
+                    rows:
+                      - name: 期首商品棚卸高
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - -5000
+                          - 4350
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - -650
+                      - name: 仕入高
+                        rows: null
+                        type: account
+                        values:
+                          - 67109
+                          - 45945
+                          - 0
+                          - 5841
+                          - 0
+                          - 0
+                          - -5260
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 113635
+                      - name: 仕入値引・返品
+                        rows: null
+                        type: account
+                        values:
+                          - 2500
+                          - -13637
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - -9091
+                          - -20228
+                      - name: 当期製品製造原価
+                        rows: []
+                        type: financial_statement_item
+                        values:
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                      - name: 他勘定振替高
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 0
+                          - 5080
+                          - 0
+                          - 8600
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 13680
+                      - name: 期末商品棚卸高
+                        rows: null
+                        type: account
+                        values:
+                          - 33731
+                          - 0
+                          - 0
+                          - 6000
+                          - -8600
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 0
+                          - 31131
+                    type: financial_statement_item
+                    values:
+                      - 30878
+                      - 54582
+                      - -730
+                      - -159
+                      - 0
+                      - 0
+                      - -5260
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 9091
+                      - 88402
+                  - name: 材料費合計
+                    rows: []
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                  - name: 期末仕掛品棚卸高
+                    rows: []
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                  - name: 他勘定振替高
+                    rows: []
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                  - name: 当期製品製造原価
+                    rows: []
+                    type: financial_statement_item
+                    values:
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+              schema:
+                $ref: '#/components/schemas/TransitionResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransitionErrorResponse'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/report.read
+      summary: 推移表の損益計算書の取得
+      tags:
+        - TransitionProfitLoss
+  /api/v3/trade_partners:
+    get:
+      description: 取引先を取得します。
+      operationId: getTradePartners
+      parameters:
+        - description: nil
+          in: query
+          name: available
+          required: false
+          schema:
+            example: true
+            type: boolean
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TradePartnersResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse400'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/trade_partners.read
+      summary: 取引先の取得
+      tags:
+        - TradePartners
+    post:
+      description: 取引先を作成します。
+      operationId: postTradePartners
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostTradePartnersRequest'
+        required: true
+        description: nil
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TradePartnersResponse'
+          description: 成功
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/postTradePartners_400_response'
+          description: リクエストのパラメータが不正
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse401'
+          description: アクセストークンが設定されていない、不正、または失効済
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse403'
+          description: 認可されていない権限で利用ができない
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse429'
+          description: rate limitによる制限対象
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse500'
+          description: 予期しないエラー
+      security:
+        - OAuth2:
+            - mfc/accounting/trade_partners.write
+      summary: 取引先の作成
+      tags:
+        - TradePartners
+components:
+  parameters:
+    Available:
+      description: nil
+      in: query
+      name: available
+      required: false
+      schema:
+        example: true
+        type: boolean
+    JournalStartDate:
+      description: 対象期間の開始日を指定します。各仕訳の取引日が基準になります。
+      in: query
+      name: start_date
+      required: false
+      schema:
+        example: '2022-04-01'
+        format: date
+        type: string
+    JournalEndDate:
+      description: 対象期間の終了日を指定します。各仕訳の取引日が基準になります。
+      in: query
+      name: end_date
+      required: false
+      schema:
+        example: '2023-03-31'
+        format: date
+        type: string
+    AccountIDJournal:
+      description: |-
+        勘定科目ID<br />
+        指定された勘定科目を借方貸方のいずれかに持つ仕訳のみが返却されます。
+      in: query
+      name: account_id
+      required: false
+      schema:
+        type: string
+    IsRealized:
+      description: |-
+        未実現の仕訳であるかを指定するフラグ<br />
+        指定しない場合は全ての仕訳が返却されます。
+      in: query
+      name: is_realized
+      required: false
+      schema:
+        example: false
+        type: boolean
+    Page:
+      description: ページ番号
+      in: query
+      name: page
+      required: false
+      schema:
+        default: 1
+        example: 2
+        minimum: 1
+        type: integer
+        x-go-type: uint64
+    JournalsPerPage:
+      description: 1ページあたりの件数
+      in: query
+      name: per_page
+      required: false
+      schema:
+        default: 10
+        example: 10
+        maximum: 10000
+        minimum: 1
+        type: integer
+        x-go-type: uint64
+    Id:
+      description: 必要なIDを指定します。
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+    AccountIDSubAccount:
+      description: 勘定科目ID
+      in: query
+      name: account_id
+      required: false
+      schema:
+        type: string
+    FiscalYearTB:
+      description: |-
+        会計年度を指定します。<br />
+        指定しない場合は最新の会計年度が使用されます。
+      example: 2022
+      in: query
+      name: fiscal_year
+      required: false
+      schema:
+        type: integer
+        x-go-type: uint64
+    StartMonthTB:
+      description: |-
+        対象会計年度の集計開始月を指定します。<br />
+        `fiscal_year` と組み合わせて集計開始月を指定できます。<br />
+        指定しない場合は会計年度の開始月が使用されます。
+      in: query
+      name: start_month
+      required: false
+      schema:
+        example: 2
+        type: integer
+    EndMonthTB:
+      description: |-
+        対象会計年度の集計終了月を指定します。<br />
+        `fiscal_year` と組み合わせて集計終了月を指定できます。<br />
+        指定しない場合は会計年度の終了月が使用されます。
+      in: query
+      name: end_month
+      required: false
+      schema:
+        example: 2
+        type: integer
+    TrialBalanceStartDate:
+      description: 対象期間の開始日を指定します。
+      in: query
+      name: start_date
+      required: false
+      schema:
+        example: '2022-04-01'
+        format: date
+        type: string
+    TrialBalanceEndDate:
+      description: 対象期間の終了日を指定します。
+      in: query
+      name: end_date
+      required: false
+      schema:
+        example: '2023-03-31'
+        format: date
+        type: string
+    WithSubAccounts:
+      description: 勘定科目に紐づく補助科目の金額を取得するかどうかを指定します。
+      in: query
+      name: with_sub_accounts
+      required: false
+      schema:
+        default: false
+        example: true
+        type: boolean
+    IncludeTax:
+      description: |-
+        税込で算出するかどうかを指定します。<br />
+        「事業者設定＞経理方式」が「税抜（内税）」の場合のみ指定可能です。<br />
+        「税込」および「税抜（別記）」の経理方式の場合、このパラメーターは無視されます。
+      in: query
+      name: include_tax
+      required: false
+      schema:
+        default: false
+        example: true
+        type: boolean
+    JournalTypes:
+      description: |-
+        対象の仕訳の種別を指定します。<br />
+        決算整理仕訳を含める場合は、`adjusting_entry`を指定してください。
+      in: query
+      name: journal_types
+      required: false
+      schema:
+        example:
+          - journal_entry
+          - adjusting_entry
+        items:
+          enum:
+            - journal_entry
+            - adjusting_entry
+          type: string
+          x-go-type: string
+        type: array
+    TransitionType:
+      description: |-
+        推移表の集計タイプを指定します。<br />
+        現在は 'monthly' のみがサポートされています。<br />
+        - monthly: 月次集計
+      in: query
+      name: type
+      required: true
+      schema:
+        enum:
+          - monthly
+        example: monthly
+        type: string
+    TransitionFiscalYear:
+      description: |-
+        会計年度を指定します。<br />
+        指定しない場合は最新の会計年度が使用されます。
+      example: 2021
+      in: query
+      name: fiscal_year
+      required: false
+      schema:
+        type: integer
+        x-go-type: uint64
+    TransitionStartMonth:
+      description: |-
+        対象会計年度の集計開始月を指定します。<br />
+        `fiscal_year` と組み合わせて集計開始月を指定できます。<br />
+        指定しない場合は会計年度の開始月が使用されます。
+      in: query
+      name: start_month
+      required: false
+      schema:
+        example: 2
+        type: integer
+    TransitionEndMonth:
+      description: |-
+        対象会計年度の集計終了月を指定します。<br />
+        `fiscal_year` と組み合わせて集計終了月を指定できます。<br />
+        指定しない場合は会計年度の終了月が使用されます。
+      in: query
+      name: end_month
+      required: false
+      schema:
+        example: 2
+        type: integer
+  schemas:
+    AccountResponse:
+      example:
+        accounts:
+          - search_key: 現金
+            account_group: ASSET
+            sub_accounts:
+              - account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                search_key: 現金
+                name: 小口現金
+                id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+              - account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                search_key: 現金
+                name: 小口現金
+                id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+            name: 現金
+            available: true
+            id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+            category: CASH_AND_DEPOSITS
+            financial_statement_type: BALANCE_SHEET
+            tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+          - search_key: 現金
+            account_group: ASSET
+            sub_accounts:
+              - account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                search_key: 現金
+                name: 小口現金
+                id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+              - account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                search_key: 現金
+                name: 小口現金
+                id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+            name: 現金
+            available: true
+            id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+            category: CASH_AND_DEPOSITS
+            financial_statement_type: BALANCE_SHEET
+            tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+      properties:
+        accounts:
+          items:
+            $ref: '#/components/schemas/Account'
+          type: array
+      required:
+        - accounts
+      type: object
+    GetJournalsResponse:
+      example:
+        metadata:
+          total_count: 101
+          total_pages: 101
+        journals:
+          - entered_by: JOURNAL_TYPE_NORMAL
+            branches:
+              - remark: ''
+                creditor:
+                  value: 345200
+                  tax_value: 0
+                  account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                  account_name: 現金
+                  tax_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                  tax_name: 対象外
+                  tax_long_name: 対象外
+                  sub_account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                  sub_account_name: 小口現金
+                  invoice_kind: INVOICE_KIND_NOT_TARGET
+                  trade_partner_code: A0000000001
+                  trade_partner_name: 株式会社マネーフォワードベンチャー
+                debitor:
+                  value: 345200
+                  tax_value: 0
+                  account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                  account_name: 現金
+                  tax_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                  tax_name: 対象外
+                  tax_long_name: 対象外
+                  department_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                  department_name: Home
+                  sub_account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                  sub_account_name: 小口現金
+                  invoice_kind: INVOICE_KIND_NOT_TARGET
+                  trade_partner_code: A0000000001
+                  trade_partner_name: 株式会社マネーフォワードベンチャー
+            create_time: '2023-01-12T04:50:11Z'
+            id: tfAQxNx%2BSnC9teuXKMjdYNpEVoee%2F%2Bn%2B97E9vQmfAupTjPMQ0eZt3lRC7IeI%2FN1L
+            number: 1
+            is_realized: true
+            journal_type: journal_entry
+            memo: ''
+            tags: []
+            transaction_date: '2022-04-04'
+            update_time: '2023-01-12T04:50:12Z'
+            term_period: 2022
+            voucher_file_ids: []
+      properties:
+        metadata:
+          $ref: '#/components/schemas/Metadata'
+        journals:
+          example:
+            - entered_by: JOURNAL_TYPE_NORMAL
+              branches:
+                - remark: ''
+                  creditor:
+                    value: 345200
+                    tax_value: 0
+                    account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                    account_name: 現金
+                    tax_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                    tax_name: 対象外
+                    tax_long_name: 対象外
+                    sub_account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                    sub_account_name: 小口現金
+                    invoice_kind: INVOICE_KIND_NOT_TARGET
+                    trade_partner_code: A0000000001
+                    trade_partner_name: 株式会社マネーフォワードベンチャー
+                  debitor:
+                    value: 345200
+                    tax_value: 0
+                    account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                    account_name: 現金
+                    tax_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                    tax_name: 対象外
+                    tax_long_name: 対象外
+                    department_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                    department_name: Home
+                    sub_account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                    sub_account_name: 小口現金
+                    invoice_kind: INVOICE_KIND_NOT_TARGET
+                    trade_partner_code: A0000000001
+                    trade_partner_name: 株式会社マネーフォワードベンチャー
+              create_time: '2023-01-12T04:50:11Z'
+              id: tfAQxNx%2BSnC9teuXKMjdYNpEVoee%2F%2Bn%2B97E9vQmfAupTjPMQ0eZt3lRC7IeI%2FN1L
+              number: 1
+              is_realized: true
+              journal_type: journal_entry
+              memo: ''
+              tags: []
+              transaction_date: '2022-04-04'
+              update_time: '2023-01-12T04:50:12Z'
+              term_period: 2022
+              voucher_file_ids: []
+          items:
+            $ref: '#/components/schemas/JournalItem'
+          type: array
+      required:
+        - journals
+        - metadata
+      type: object
+    CRUDJournalRequest:
+      example:
+        journal:
+          transaction_date: '2015-04-28'
+          journal_type: journal_entry
+          memo: Memo
+          tags:
+            - tag1
+            - tag2
+          branches:
+            - creditor:
+                value: 100
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+                account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                department_id: 3uHWBCFlkrY_QmW0yo06Eg
+                sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                trade_partner_code: A0000000001
+                invoice_kind: INVOICE_KIND_QUALIFIED
+              debitor:
+                value: 100
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+                account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                department_id: 3uHWBCFlkrY_QmW0yo06Eg
+                sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                trade_partner_code: A0000000001
+                invoice_kind: INVOICE_KIND_QUALIFIED
+              remark: Sell furniture for 100 yen
+            - creditor:
+                value: 1000
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+                account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                department_id: 3uHWBCFlkrY_QmW0yo06Eg
+                sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                trade_partner_code: A0000000001
+                invoice_kind: INVOICE_KIND_QUALIFIED
+              debitor:
+                value: 1000
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+                account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                department_id: 3uHWBCFlkrY_QmW0yo06Eg
+                sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                trade_partner_code: A0000000001
+                invoice_kind: INVOICE_KIND_QUALIFIED
+              remark: Sell furniture for 1000 yen
+      properties:
+        journal:
+          $ref: '#/components/schemas/CRUDJournalRequest_journal'
+      required:
+        - journal
+      type: object
+    CRUDJournalResponse:
+      example:
+        journal:
+          entered_by: JOURNAL_TYPE_NORMAL
+          branches:
+            - remark: ''
+              creditor:
+                value: 345200
+                tax_value: 0
+                account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                account_name: 現金
+                tax_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                tax_name: 対象外
+                tax_long_name: 対象外
+                sub_account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                sub_account_name: 小口現金
+                invoice_kind: INVOICE_KIND_NOT_TARGET
+                trade_partner_code: A0000000001
+                trade_partner_name: 株式会社マネーフォワードベンチャー
+              debitor:
+                value: 345200
+                tax_value: 0
+                account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                account_name: 現金
+                tax_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                tax_name: 対象外
+                tax_long_name: 対象外
+                department_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                department_name: Home
+                sub_account_id: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                sub_account_name: 小口現金
+                invoice_kind: INVOICE_KIND_NOT_TARGET
+                trade_partner_code: A0000000001
+                trade_partner_name: 株式会社マネーフォワードベンチャー
+          create_time: '2023-01-12T04:50:11Z'
+          id: tfAQxNx%2BSnC9teuXKMjdYNpEVoee%2F%2Bn%2B97E9vQmfAupTjPMQ0eZt3lRC7IeI%2FN1L
+          number: 1
+          is_realized: true
+          journal_type: journal_entry
+          memo: ''
+          tags: []
+          transaction_date: '2022-04-04'
+          update_time: '2023-01-12T04:50:12Z'
+          term_period: 2022
+          voucher_file_ids: []
+      properties:
+        journal:
+          $ref: '#/components/schemas/JournalItem'
+      required:
+        - journal
+      type: object
+    PostVouchersRequest:
+      example:
+        journal_id: JournalId
+        voucher_files:
+          - file_name: file1
+            file_data: YmFzZTY044Ko44Oz44Kz44O844OH44Kj44Oz44Kw
+          - file_name: file2
+            file_data: YmFzZTY044Ko44Oz44Kz44O844OH44Kj44Oz44Kw
+      properties:
+        journal_id:
+          description: 証憑を添付する仕訳ID
+          example: JournalId
+          nullable: true
+          type: string
+        voucher_files:
+          description: 証憑のリスト
+          items:
+            $ref: '#/components/schemas/PostVouchersRequest_voucher_files_inner'
+          nullable: false
+          type: array
+      required:
+        - voucher_files
+      type: object
+    PostVouchersResponse:
+      example:
+        voucher_file_ids:
+          - file_name: file1
+            file_id: a60cd25d-c0bc-46cf-b2af-3614e21b7fe5
+          - file_name: file2
+            file_id: 032520a9-cc6d-4f75-9068-37c5ee1b7092
+      properties:
+        voucher_file_ids:
+          description: 証憑IDのリスト
+          items:
+            $ref: '#/components/schemas/PostVouchersResponse_voucher_file_ids_inner'
+          nullable: false
+          type: array
+      required:
+        - voucher_file_ids
+      type: object
+    DeleteVouchersRequest:
+      example:
+        journal_id: JournalId
+        voucher_file_id: a60cd25d-c0bc-46cf-b2af-3614e21b7fe5
+      properties:
+        journal_id:
+          description: 証憑が添付されている仕訳ID
+          example: JournalId
+          nullable: false
+          type: string
+        voucher_file_id:
+          description: 添付解除する証憑ID
+          example: a60cd25d-c0bc-46cf-b2af-3614e21b7fe5
+          nullable: false
+          type: string
+      required:
+        - journal_id
+        - voucher_file_id
+      type: object
+    DepartmentResponse:
+      example:
+        departments:
+          - search_key: code
+            parent_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+            name: Development Department
+            id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+          - search_key: code
+            parent_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+            name: Development Department
+            id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+      properties:
+        departments:
+          items:
+            $ref: '#/components/schemas/Department'
+          type: array
+      required:
+        - departments
+      type: object
+    TaxResponse:
+      example:
+        taxes:
+          - search_key: Sales not covered
+            name: Taxable sales 10% of total
+            available: true
+            id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+            abbreviation: Section sales 10%
+            tax_rate: 0.08
+          - search_key: Sales not covered
+            name: Taxable sales 10% of total
+            available: true
+            id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+            abbreviation: Section sales 10%
+            tax_rate: 0.08
+      properties:
+        taxes:
+          items:
+            $ref: '#/components/schemas/Tax'
+          type: array
+      required:
+        - taxes
+      type: object
+    Account:
+      example:
+        search_key: 現金
+        account_group: ASSET
+        sub_accounts:
+          - account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+            search_key: 現金
+            name: 小口現金
+            id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+            tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+          - account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+            search_key: 現金
+            name: 小口現金
+            id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+            tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+        name: 現金
+        available: true
+        id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+        category: CASH_AND_DEPOSITS
+        financial_statement_type: BALANCE_SHEET
+        tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+      properties:
+        id:
+          description: 勘定科目ID
+          example: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          nullable: false
+          type: string
+        financial_statement_type:
+          description: 財務諸表区分
+          enum:
+            - BALANCE_SHEET
+            - PROFIT_LOSS
+            - COST_REPORT
+            - REAL_ESTATE
+            - UNKNOWN
+          example: BALANCE_SHEET
+          nullable: false
+          type: string
+        name:
+          description: 勘定科目名称
+          example: 現金
+          nullable: false
+          type: string
+        available:
+          description: 有効
+          example: true
+          nullable: false
+          type: boolean
+        tax_id:
+          description: 税区分ID
+          example: 3uHWBCFlkrY_QmW0yo06Eg
+          nullable: false
+          type: string
+        search_key:
+          description: 検索キー
+          example: 現金
+          nullable: true
+          type: string
+        sub_accounts:
+          items:
+            $ref: '#/components/schemas/SubAccount'
+          nullable: false
+          type: array
+        account_group:
+          $ref: '#/components/schemas/AccountGroups'
+        category:
+          description: |2-
+             - "CASH_AND_DEPOSITS": 現金及び預金
+             - "TRADE_RECEIVABLES": 売上債権
+             - "MARKETABLE_SECURITIES": 有価証券
+             - "INVENTORIES": 棚卸資産
+             - "OTHER_CURRENT_ASSETS": その他流動資産
+             - "PROPERTY_PLANT_AND_EQUIPMENT": 有形固定資産
+             - "INTANGIBLE_ASSETS": 無形固定資産
+             - "INVESTMENTS_AND_OTHER_ASSETS": 投資その他の資産
+             - "DEFERRED_ASSETS": 繰延資産
+             - "OWNERS_DRAWINGS": 事業主貸
+             - "SUNDRIES": 諸口
+             - "TRADE_PAYABLES": 仕入債務
+             - "OTHER_CURRENT_LIABILITIES": その他流動負債
+             - "NON_CURRENT_LIABILITIES": 固定負債
+             - "EQUITY": 資本の部
+             - "OWNERS_CAPITAL": 事業主借
+             - "SALES_REVENUE": 売上（収入）金額
+             - "BEGINNING_MERCHANDISE_INVENTORY": 期首商品（製品）棚卸高
+             - "COST_OF_PURCHASED_GOODS": 当期仕入高
+             - "ENDING_MERCHANDISE_INVENTORY": 期末商品（製品）棚卸高
+             - "EXPENSES": 経費
+             - "REVERSALS": 繰戻額等
+             - "PROVISIONS": 繰入額等
+             - "BEGINNING_RAW_MATERIALS": 期首原材料棚卸高
+             - "COST_OF_RAW_MATERIALS": 原材料仕入高
+             - "ENDING_RAW_MATERIALS": 期末原材料棚卸高
+             - "LABOR_COSTS": 労務費
+             - "OTHER_MANUFACTURING_EXPENSES": その他の製造経費
+             - "BEGINNING_SEMI_FINISHED_AND_WIP": 期首半製品・仕掛品棚卸高
+             - "ENDING_SEMI_FINISHED_AND_WIP": 期末半製品・仕掛品棚卸高
+             - "REAL_ESTATE_INCOME": 収入金額_不動産
+             - "REAL_ESTATE_EXPENSES": 必要経費_不動産
+             - "REAL_ESTATE_EMPLOYEE_SALARY": 専従者給与_不動産
+             - "CAPITAL_STOCK": 資本金
+             - "STOCK_SUBSCRIPTION_DEPOSITS": 新株式申込証拠金
+             - "LEGAL_CAPITAL_SURPLUS": 資本準備金
+             - "OTHER_CAPITAL_SURPLUS": その他資本剰余金
+             - "LEGAL_RETAINED_EARNINGS": 利益準備金
+             - "APPROPRIATED_RETAINED_EARNINGS": 積立金等
+             - "RETAINED_EARNINGS_BROUGHT_FORWARD": 繰越利益剰余金
+             - "TREASURY_STOCK": 自己株式
+             - "TREASURY_STOCK_SUBSCRIPTION_DEPOSITS": 自己株式申込証拠金
+             - "VALUATION_AND_TRANSLATION_ADJUSTMENTS": 評価・換算差額等
+             - "SUBSCRIPTION_RIGHTS_TO_SHARES": 新株予約権
+             - "NET_SALES": 売上高
+             - "BEGINNING_INVENTORY": 期首棚卸高
+             - "TRANSFERS_TO_OTHER_ACCOUNTS": 他勘定振替高
+             - "ENDING_INVENTORY": 期末棚卸高
+             - "SELLING_GENERAL_AND_ADMINISTRATIVE_EXPENSES": 販売費及び一般管理費
+             - "NON_OPERATING_INCOME": 営業外収益
+             - "NON_OPERATING_EXPENSES": 営業外費用
+             - "EXTRAORDINARY_INCOME": 特別利益
+             - "EXTRAORDINARY_LOSSES": 特別損失
+             - "CORPORATE_INCOME_TAXES_CURRENT": 法人税等
+             - "CORPORATE_INCOME_TAXES_DEFERRED": 法人税等調整額
+             - "BEGINNING_MATERIALS": 期首材料棚卸高
+             - "COST_OF_MATERIALS": 当期材料仕入高
+             - "ENDING_MATERIALS": 期末材料棚卸高
+             - "MANUFACTURING_EXPENSES": 製造経費
+             - "BEGINNING_WORK_IN_PROCESS": 期首仕掛品棚卸高
+             - "ENDING_WORK_IN_PROCESS": 期末仕掛品棚卸高
+          enum:
+            - CASH_AND_DEPOSITS
+            - TRADE_RECEIVABLES
+            - MARKETABLE_SECURITIES
+            - INVENTORIES
+            - OTHER_CURRENT_ASSETS
+            - PROPERTY_PLANT_AND_EQUIPMENT
+            - INTANGIBLE_ASSETS
+            - INVESTMENTS_AND_OTHER_ASSETS
+            - DEFERRED_ASSETS
+            - OWNERS_DRAWINGS
+            - SUNDRIES
+            - TRADE_PAYABLES
+            - OTHER_CURRENT_LIABILITIES
+            - NON_CURRENT_LIABILITIES
+            - EQUITY
+            - OWNERS_CAPITAL
+            - SALES_REVENUE
+            - BEGINNING_MERCHANDISE_INVENTORY
+            - COST_OF_PURCHASED_GOODS
+            - ENDING_MERCHANDISE_INVENTORY
+            - EXPENSES
+            - REVERSALS
+            - PROVISIONS
+            - BEGINNING_RAW_MATERIALS
+            - COST_OF_RAW_MATERIALS
+            - ENDING_RAW_MATERIALS
+            - LABOR_COSTS
+            - OTHER_MANUFACTURING_EXPENSES
+            - BEGINNING_SEMI_FINISHED_AND_WIP
+            - ENDING_SEMI_FINISHED_AND_WIP
+            - REAL_ESTATE_INCOME
+            - REAL_ESTATE_EXPENSES
+            - REAL_ESTATE_EMPLOYEE_SALARY
+            - CAPITAL_STOCK
+            - STOCK_SUBSCRIPTION_DEPOSITS
+            - LEGAL_CAPITAL_SURPLUS
+            - OTHER_CAPITAL_SURPLUS
+            - LEGAL_RETAINED_EARNINGS
+            - APPROPRIATED_RETAINED_EARNINGS
+            - RETAINED_EARNINGS_BROUGHT_FORWARD
+            - TREASURY_STOCK
+            - TREASURY_STOCK_SUBSCRIPTION_DEPOSITS
+            - VALUATION_AND_TRANSLATION_ADJUSTMENTS
+            - SUBSCRIPTION_RIGHTS_TO_SHARES
+            - NET_SALES
+            - BEGINNING_INVENTORY
+            - TRANSFERS_TO_OTHER_ACCOUNTS
+            - ENDING_INVENTORY
+            - SELLING_GENERAL_AND_ADMINISTRATIVE_EXPENSES
+            - NON_OPERATING_INCOME
+            - NON_OPERATING_EXPENSES
+            - EXTRAORDINARY_INCOME
+            - EXTRAORDINARY_LOSSES
+            - CORPORATE_INCOME_TAXES_CURRENT
+            - CORPORATE_INCOME_TAXES_DEFERRED
+            - BEGINNING_MATERIALS
+            - COST_OF_MATERIALS
+            - ENDING_MATERIALS
+            - MANUFACTURING_EXPENSES
+            - BEGINNING_WORK_IN_PROCESS
+            - ENDING_WORK_IN_PROCESS
+          example: CASH_AND_DEPOSITS
+          nullable: false
+          type: string
+      required:
+        - account_group
+        - available
+        - category
+        - financial_statement_type
+        - id
+        - name
+        - search_key
+        - sub_accounts
+        - tax_id
+      type: object
+    Tax:
+      example:
+        search_key: Sales not covered
+        name: Taxable sales 10% of total
+        available: true
+        id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+        abbreviation: Section sales 10%
+        tax_rate: 0.08
+      properties:
+        id:
+          description: 税区分ID
+          example: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+          nullable: false
+          type: string
+        name:
+          description: 税区分名称
+          example: Taxable sales 10% of total
+          nullable: false
+          type: string
+        abbreviation:
+          description: 省略名
+          example: Section sales 10%
+          nullable: false
+          type: string
+        tax_rate:
+          description: 税率
+          example: 0.08
+          format: float
+          nullable: true
+          type: number
+        search_key:
+          description: 検索キー
+          example: Sales not covered
+          nullable: true
+          type: string
+        available:
+          description: 使用
+          example: true
+          nullable: false
+          type: boolean
+      required:
+        - abbreviation
+        - available
+        - id
+        - name
+        - search_key
+        - tax_rate
+      type: object
+    SubAccount:
+      example:
+        account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+        search_key: 現金
+        name: 小口現金
+        id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+        tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+      properties:
+        account_id:
+          description: 勘定科目ID
+          example: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          nullable: false
+          type: string
+        id:
+          description: 補助科目ID
+          example: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+          nullable: false
+          type: string
+        name:
+          description: 補助科目名称
+          example: 小口現金
+          nullable: false
+          type: string
+        search_key:
+          description: 検索キー
+          example: 現金
+          nullable: true
+          type: string
+        tax_id:
+          description: 税区分ID
+          example: 3uHWBCFlkrY_QmW0yo06Eg
+          nullable: false
+          type: string
+      required:
+        - account_id
+        - id
+        - name
+        - search_key
+        - tax_id
+      type: object
+    SubAccountResponse:
+      example:
+        sub_accounts:
+          - account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+            search_key: 現金
+            name: 小口現金
+            id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+            tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+          - account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+            search_key: 現金
+            name: 小口現金
+            id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+            tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+      properties:
+        sub_accounts:
+          items:
+            $ref: '#/components/schemas/SubAccount'
+          type: array
+      required:
+        - sub_accounts
+      type: object
+    Office:
+      example:
+        code: 0000-0000
+        accounting_periods:
+          - start_date: '2022-04-01'
+            end_date: '2023-03-31'
+            fiscal_year: 2022
+          - start_date: '2021-04-01'
+            end_date: '2022-03-31'
+            fiscal_year: 2021
+        name: Money Forward Inc.
+        type: CORPORATE
+      properties:
+        name:
+          description: 事業者名称
+          example: Money Forward Inc.
+          nullable: false
+          type: string
+        code:
+          description: 事業者コード
+          example: 0000-0000
+          nullable: false
+          type: string
+        type:
+          description: 事業者区分
+          enum:
+            - INDIVIDUAL
+            - CORPORATE
+          example: CORPORATE
+          nullable: false
+          type: string
+        accounting_periods:
+          description: 会計期間
+          example:
+            - start_date: '2022-04-01'
+              end_date: '2023-03-31'
+              fiscal_year: 2022
+            - start_date: '2021-04-01'
+              end_date: '2022-03-31'
+              fiscal_year: 2021
+          items:
+            $ref: '#/components/schemas/AccountingPeriod'
+          nullable: false
+          type: array
+      required:
+        - accounting_periods
+        - code
+        - name
+        - type
+      type: object
+    AccountingPeriod:
+      properties:
+        start_date:
+          description: nil
+          format: date
+          nullable: false
+          type: string
+        end_date:
+          description: nil
+          format: date
+          nullable: false
+          type: string
+        fiscal_year:
+          description: nil
+          example: 2022
+          type: integer
+      required:
+        - end_date
+        - fiscal_year
+        - start_date
+      type: object
+    JournalLineDetails:
+      nullable: true
+      properties:
+        value:
+          description: 金額
+          example: 100
+          nullable: false
+          type: integer
+          x-go-type: int64
+        tax_value:
+          description: 消費税額
+          example: 10
+          nullable: true
+          type: integer
+          x-go-type: int64
+        account_id:
+          description: 勘定科目ID
+          example: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          nullable: false
+          type: string
+        account_name:
+          description: 勘定科目名称
+          example: Cash
+          nullable: false
+          type: string
+        sub_account_id:
+          description: 補助科目ID
+          example: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          nullable: true
+          type: string
+        sub_account_name:
+          description: 補助科目名称
+          example: sub-account1
+          nullable: true
+          type: string
+        tax_long_name:
+          description: 税区分名称
+          example: ''
+          nullable: true
+          type: string
+        tax_id:
+          description: 税区分ID
+          example: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          nullable: true
+          type: string
+        tax_name:
+          description: 税区分省略名
+          example: ''
+          nullable: true
+          type: string
+        department_id:
+          description: 部門ID
+          example: OwMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          nullable: true
+          type: string
+        department_name:
+          description: 部門名称
+          example: ''
+          nullable: true
+          type: string
+        trade_partner_name:
+          description: 取引先名称
+          example: ''
+          nullable: true
+          type: string
+        trade_partner_code:
+          description: 取引先コード
+          example: A0000000001
+          nullable: true
+          type: string
+        invoice_kind:
+          enum:
+            - INVOICE_KIND_NONE
+            - INVOICE_KIND_NOT_TARGET
+            - INVOICE_KIND_QUALIFIED
+            - INVOICE_KIND_UNQUALIFIED_80
+            - INVOICE_KIND_UNQUALIFIED_50
+            - INVOICE_KIND_UNQUALIFIED
+          example: INVOICE_KIND_QUALIFIED
+          nullable: true
+          type: string
+          description: インボイス区分
+      required:
+        - account_id
+        - account_name
+        - value
+      type: object
+    TBResponse:
+      example:
+        columns:
+          - opening_balance
+          - debit_amount
+          - credit_amount
+          - closing_balance
+          - ratio
+        start_date: '2022-04-01'
+        created_at: '2023-07-04T20:56:26.978000+09:00'
+        report_type: trial_balance_bs
+        end_date: '2023-03-31'
+        rows:
+          - name: 資産の部合計
+            rows:
+              - name: 流動資産合計
+                rows:
+                  - name: 現金及び預金合計
+                    rows:
+                      - name: 現金
+                        rows: null
+                        type: account
+                        values:
+                          - 50000
+                          - 1410700
+                          - 1601240
+                          - -140540
+                          - -8.9
+                      - name: 当座預金
+                        rows: null
+                        type: account
+                        values:
+                          - 33000
+                          - 1312945
+                          - 596000
+                          - 749945
+                          - 47.4
+                      - name: 普通預金
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 972234
+                          - 640080
+                          - 332154
+                          - 21
+                      - name: 定期預金
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 15000
+                          - 0
+                          - 15000
+                          - 0.9
+                      - name: その他の預金
+                        rows: null
+                        type: account
+                        values:
+                          - 20000
+                          - 41032
+                          - 66812
+                          - -5780
+                          - -0.4
+                    type: financial_statement_item
+                    values:
+                      - 103000
+                      - 3751911
+                      - 2904132
+                      - 950779
+                      - 60
+                  - name: 売上債権合計
+                    rows:
+                      - name: 受取手形
+                        rows: null
+                        type: account
+                        values:
+                          - 25000
+                          - 48749
+                          - 20000
+                          - 53749
+                          - 3.4
+                      - name: 売掛金
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 322500
+                          - 0
+                          - 322500
+                          - 20.4
+                      - name: 貸倒引当金
+                        rows: null
+                        type: account
+                        values:
+                          - 10500
+                          - 6500
+                          - 72040
+                          - -55040
+                          - -3.5
+                    type: financial_statement_item
+                    values:
+                      - 35500
+                      - 377749
+                      - 92040
+                      - 321209
+                      - 20.3
+                  - name: 有価証券合計
+                    rows:
+                      - name: 有価証券
+                        rows: null
+                        type: account
+                        values:
+                          - 30000
+                          - 0
+                          - 46000
+                          - -16000
+                          - -1
+                    type: financial_statement_item
+                    values:
+                      - 30000
+                      - 0
+                      - 46000
+                      - -16000
+                      - -1
+                  - name: 棚卸資産合計
+                    rows:
+                      - name: 商品
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 5785
+                          - 0
+                          - 5785
+                          - 0.4
+                      - name: 材料
+                        rows: null
+                        type: account
+                        values:
+                          - 15000
+                          - 20000
+                          - 5635
+                          - 29365
+                          - 1.9
+                      - name: 製品
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 10000
+                          - 0
+                          - 10000
+                          - 0.6
+                    type: financial_statement_item
+                    values:
+                      - 15000
+                      - 35785
+                      - 5635
+                      - 45150
+                      - 2.9
+                  - name: その他流動資産合計
+                    rows:
+                      - name: 前払金
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 64217
+                          - 0
+                          - 64217
+                          - 4.1
+                      - name: 立替金
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 33731
+                          - 0
+                          - 33731
+                          - 2.1
+                      - name: 短期貸付金
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 0
+                          - 33532
+                          - -33532
+                          - -2.1
+                      - name: 繰延税金資産(流)
+                        rows: null
+                        type: account
+                        values:
+                          - 17000
+                          - 26000
+                          - 12500
+                          - 30500
+                          - 1.9
+                      - name: 仮払消費税
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 45234
+                          - 14906
+                          - 30328
+                          - 1.9
+                    type: financial_statement_item
+                    values:
+                      - 17000
+                      - 169182
+                      - 60938
+                      - 125244
+                      - 7.9
+                type: financial_statement_item
+                values:
+                  - 200500
+                  - 4334627
+                  - 3108745
+                  - 1426382
+                  - 90.1
+              - name: 諸口合計
+                rows:
+                  - name: 未確定勘定
+                    rows: null
+                    type: account
+                    values:
+                      - 0
+                      - 12750
+                      - 0
+                      - 12750
+                      - 0.8
+                type: financial_statement_item
+                values:
+                  - 0
+                  - 12750
+                  - 0
+                  - 12750
+                  - 0.8
+            type: assets
+            values:
+              - 283500
+              - 4518678
+              - 3218610
+              - 1583568
+              - 100
+          - name: 負債・純資産の部合計
+            rows: []
+            type: liabilities_net_assets
+            values:
+              - 283500
+              - 354101
+              - 1654169
+              - 1583568
+              - 100
+      properties:
+        report_type:
+          $ref: '#/components/schemas/TBReportType'
+        start_date:
+          description: nil
+          example: '2022-04-01'
+          format: date
+          type: string
+        end_date:
+          description: nil
+          example: '2023-03-31'
+          format: date
+          type: string
+        created_at:
+          description: nil
+          example: '2023-07-04T20:56:26.978000+09:00'
+          format: date-time
+          type: string
+        columns:
+          description: nil
+          example:
+            - opening_balance
+            - debit_amount
+            - credit_amount
+            - closing_balance
+            - ratio
+          items:
+            $ref: '#/components/schemas/TBColumn'
+          type: array
+        rows:
+          items:
+            $ref: '#/components/schemas/TBRow'
+          type: array
+      required:
+        - columns
+        - created_at
+        - end_date
+        - end_month
+        - fiscal_year
+        - report_type
+        - rows
+        - start_date
+        - start_month
+      type: object
+    TransitionResponse:
+      example:
+        end_date: '2023-03-31'
+        fiscal_year: 2022
+        columns:
+          - '4'
+          - '5'
+          - '6'
+          - '7'
+          - '8'
+          - '9'
+          - '10'
+          - '11'
+          - '12'
+          - '1'
+          - '2'
+          - '3'
+          - settlement_balance
+        start_month: 4
+        created_at: '2023-07-05T17:32:50.562000+09:00'
+        report_type: transition_bs
+        end_month: 3
+        rows:
+          - name: 資産の部合計
+            rows:
+              - name: 流動資産合計
+                rows:
+                  - name: 現金及び預金合計
+                    rows:
+                      - name: 現金
+                        rows: null
+                        type: account
+                        values:
+                          - -1038320
+                          - -1093840
+                          - -1093840
+                          - -1094040
+                          - -1094040
+                          - -1094040
+                          - -1043040
+                          - -143040
+                          - -143040
+                          - -143040
+                          - -143040
+                          - -143040
+                          - -140540
+                      - name: 当座預金
+                        rows: null
+                        type: account
+                        values:
+                          - 1002545
+                          - 1002545
+                          - 1035545
+                          - 1035545
+                          - 1035545
+                          - 1291945
+                          - 749945
+                          - 749945
+                          - 749945
+                          - 749945
+                          - 749945
+                          - 749945
+                          - 749945
+                      - name: 普通預金
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 418814
+                          - 418814
+                          - 397684
+                          - 332154
+                          - 332154
+                          - 332154
+                          - 332154
+                          - 332154
+                          - 332154
+                          - 332154
+                          - 332154
+                          - 332154
+                      - name: 定期預金
+                        rows: null
+                        type: account
+                        values:
+                          - 0
+                          - 0
+                          - 15000
+                          - 15000
+                          - 15000
+                          - 15000
+                          - 15000
+                          - 15000
+                          - 15000
+                          - 15000
+                          - 15000
+                          - 15000
+                          - 15000
+                      - name: その他の預金
+                        rows: null
+                        type: account
+                        values:
+                          - 20000
+                          - 9220
+                          - 9220
+                          - 9220
+                          - 9220
+                          - 26720
+                          - 26720
+                          - 26720
+                          - 26720
+                          - -5780
+                          - -5780
+                          - -5780
+                          - -5780
+                    type: financial_statement_item
+                    values:
+                      - -15775
+                      - 336739
+                      - 384739
+                      - 363409
+                      - 297879
+                      - 571779
+                      - 80779
+                      - 980779
+                      - 980779
+                      - 948279
+                      - 948279
+                      - 948279
+                      - 950779
+                  - name: その他流動資産合計
+                    rows:
+                      - name: 前払金
+                        rows: null
+                        type: account
+                        values:
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                          - 64217
+                      - name: 立替金
+                        rows: null
+                        type: account
+                        values:
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                          - 33731
+                      - name: 短期貸付金
+                        rows: null
+                        type: account
+                        values:
+                          - -10000
+                          - -33532
+                          - -33532
+                          - -33532
+                          - -33532
+                          - -33532
+                          - -33532
+                          - -33532
+                          - -33532
+                          - -33532
+                          - -33532
+                          - -33532
+                          - -33532
+                      - name: 繰延税金資産(流)
+                        rows: null
+                        type: account
+                        values:
+                          - 17000
+                          - 17000
+                          - 17000
+                          - 4500
+                          - 4500
+                          - 30500
+                          - 30500
+                          - 30500
+                          - 30500
+                          - 30500
+                          - 30500
+                          - 30500
+                          - 30500
+                      - name: 仮払消費税
+                        rows: null
+                        type: account
+                        values:
+                          - 6943
+                          - 21976
+                          - 21740
+                          - 27970
+                          - 31899
+                          - 31899
+                          - 29920
+                          - 33964
+                          - 33964
+                          - 33964
+                          - 33964
+                          - 33964
+                          - 30328
+                    type: financial_statement_item
+                    values:
+                      - 111891
+                      - 103392
+                      - 103156
+                      - 96886
+                      - 100815
+                      - 126815
+                      - 124836
+                      - 128880
+                      - 128880
+                      - 128880
+                      - 128880
+                      - 128880
+                      - 125244
+                type: financial_statement_item
+                values:
+                  - 179365
+                  - 462840
+                  - 833104
+                  - 827004
+                  - 743268
+                  - 1033168
+                  - 545974
+                  - 1450018
+                  - 1450018
+                  - 1417518
+                  - 1417518
+                  - 1417518
+                  - 1426382
+              - name: 諸口合計
+                rows:
+                  - name: 未確定勘定
+                    rows: null
+                    type: account
+                    values:
+                      - 0
+                      - 0
+                      - 0
+                      - 0
+                      - 12750
+                      - 12750
+                      - 12750
+                      - 12750
+                      - 12750
+                      - 12750
+                      - 12750
+                      - 12750
+                      - 12750
+                type: financial_statement_item
+                values:
+                  - 0
+                  - 0
+                  - 0
+                  - 0
+                  - 12750
+                  - 12750
+                  - 12750
+                  - 12750
+                  - 12750
+                  - 12750
+                  - 12750
+                  - 12750
+                  - 12750
+            type: assets
+            values:
+              - 289629
+              - 573104
+              - 913948
+              - 923758
+              - 884544
+              - 1174444
+              - 672704
+              - 1617204
+              - 1617204
+              - 1584704
+              - 1584704
+              - 1584704
+              - 1583568
+          - name: 負債・純資産の部合計
+            rows: []
+            type: liabilities_net_assets
+            values:
+              - 289629
+              - 573104
+              - 913948
+              - 923758
+              - 884544
+              - 1174444
+              - 672704
+              - 1617204
+              - 1617204
+              - 1584704
+              - 1584704
+              - 1584704
+              - 1583568
+        start_date: '2022-04-01'
+      properties:
+        report_type:
+          $ref: '#/components/schemas/TransitionReportType'
+        fiscal_year:
+          description: nil
+          example: 2022
+          type: integer
+        start_month:
+          description: nil
+          example: 4
+          type: integer
+        end_month:
+          description: nil
+          example: 3
+          type: integer
+        start_date:
+          description: 集計対象期間の開始日
+          example: '2022-04-01'
+          format: date
+          type: string
+        end_date:
+          description: 集計対象期間の終了日
+          example: '2023-03-31'
+          format: date
+          type: string
+        created_at:
+          description: nil
+          example: '2023-07-05T17:32:50.562000+09:00'
+          format: date-time
+          type: string
+        columns:
+          description: nil
+          example:
+            - '4'
+            - '5'
+            - '6'
+            - '7'
+            - '8'
+            - '9'
+            - '10'
+            - '11'
+            - '12'
+            - '1'
+            - '2'
+            - '3'
+            - settlement_balance
+          items:
+            $ref: '#/components/schemas/TransitionColumn'
+          type: array
+        rows:
+          example:
+            - name: 資産の部合計
+              rows:
+                - name: 流動資産合計
+                  rows:
+                    - name: 現金及び預金合計
+                      rows:
+                        - name: 現金
+                          rows: null
+                          type: account
+                          values:
+                            - -1038320
+                            - -1093840
+                            - -1093840
+                            - -1094040
+                            - -1094040
+                            - -1094040
+                            - -1043040
+                            - -143040
+                            - -143040
+                            - -143040
+                            - -143040
+                            - -143040
+                            - -140540
+                        - name: 当座預金
+                          rows: null
+                          type: account
+                          values:
+                            - 1002545
+                            - 1002545
+                            - 1035545
+                            - 1035545
+                            - 1035545
+                            - 1291945
+                            - 749945
+                            - 749945
+                            - 749945
+                            - 749945
+                            - 749945
+                            - 749945
+                            - 749945
+                        - name: 普通預金
+                          rows: null
+                          type: account
+                          values:
+                            - 0
+                            - 418814
+                            - 418814
+                            - 397684
+                            - 332154
+                            - 332154
+                            - 332154
+                            - 332154
+                            - 332154
+                            - 332154
+                            - 332154
+                            - 332154
+                            - 332154
+                        - name: 定期預金
+                          rows: null
+                          type: account
+                          values:
+                            - 0
+                            - 0
+                            - 15000
+                            - 15000
+                            - 15000
+                            - 15000
+                            - 15000
+                            - 15000
+                            - 15000
+                            - 15000
+                            - 15000
+                            - 15000
+                            - 15000
+                        - name: その他の預金
+                          rows: null
+                          type: account
+                          values:
+                            - 20000
+                            - 9220
+                            - 9220
+                            - 9220
+                            - 9220
+                            - 26720
+                            - 26720
+                            - 26720
+                            - 26720
+                            - -5780
+                            - -5780
+                            - -5780
+                            - -5780
+                      type: financial_statement_item
+                      values:
+                        - -15775
+                        - 336739
+                        - 384739
+                        - 363409
+                        - 297879
+                        - 571779
+                        - 80779
+                        - 980779
+                        - 980779
+                        - 948279
+                        - 948279
+                        - 948279
+                        - 950779
+                    - name: その他流動資産合計
+                      rows:
+                        - name: 前払金
+                          rows: null
+                          type: account
+                          values:
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                            - 64217
+                        - name: 立替金
+                          rows: null
+                          type: account
+                          values:
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                            - 33731
+                        - name: 短期貸付金
+                          rows: null
+                          type: account
+                          values:
+                            - -10000
+                            - -33532
+                            - -33532
+                            - -33532
+                            - -33532
+                            - -33532
+                            - -33532
+                            - -33532
+                            - -33532
+                            - -33532
+                            - -33532
+                            - -33532
+                            - -33532
+                        - name: 繰延税金資産(流)
+                          rows: null
+                          type: account
+                          values:
+                            - 17000
+                            - 17000
+                            - 17000
+                            - 4500
+                            - 4500
+                            - 30500
+                            - 30500
+                            - 30500
+                            - 30500
+                            - 30500
+                            - 30500
+                            - 30500
+                            - 30500
+                        - name: 仮払消費税
+                          rows: null
+                          type: account
+                          values:
+                            - 6943
+                            - 21976
+                            - 21740
+                            - 27970
+                            - 31899
+                            - 31899
+                            - 29920
+                            - 33964
+                            - 33964
+                            - 33964
+                            - 33964
+                            - 33964
+                            - 30328
+                      type: financial_statement_item
+                      values:
+                        - 111891
+                        - 103392
+                        - 103156
+                        - 96886
+                        - 100815
+                        - 126815
+                        - 124836
+                        - 128880
+                        - 128880
+                        - 128880
+                        - 128880
+                        - 128880
+                        - 125244
+                  type: financial_statement_item
+                  values:
+                    - 179365
+                    - 462840
+                    - 833104
+                    - 827004
+                    - 743268
+                    - 1033168
+                    - 545974
+                    - 1450018
+                    - 1450018
+                    - 1417518
+                    - 1417518
+                    - 1417518
+                    - 1426382
+                - name: 諸口合計
+                  rows:
+                    - name: 未確定勘定
+                      rows: null
+                      type: account
+                      values:
+                        - 0
+                        - 0
+                        - 0
+                        - 0
+                        - 12750
+                        - 12750
+                        - 12750
+                        - 12750
+                        - 12750
+                        - 12750
+                        - 12750
+                        - 12750
+                        - 12750
+                  type: financial_statement_item
+                  values:
+                    - 0
+                    - 0
+                    - 0
+                    - 0
+                    - 12750
+                    - 12750
+                    - 12750
+                    - 12750
+                    - 12750
+                    - 12750
+                    - 12750
+                    - 12750
+                    - 12750
+              type: assets
+              values:
+                - 289629
+                - 573104
+                - 913948
+                - 923758
+                - 884544
+                - 1174444
+                - 672704
+                - 1617204
+                - 1617204
+                - 1584704
+                - 1584704
+                - 1584704
+                - 1583568
+            - name: 負債・純資産の部合計
+              rows: []
+              type: liabilities_net_assets
+              values:
+                - 289629
+                - 573104
+                - 913948
+                - 923758
+                - 884544
+                - 1174444
+                - 672704
+                - 1617204
+                - 1617204
+                - 1584704
+                - 1584704
+                - 1584704
+                - 1583568
+          items:
+            $ref: '#/components/schemas/TransitionRow'
+          type: array
+      required:
+        - columns
+        - created_at
+        - end_date
+        - end_month
+        - fiscal_year
+        - report_type
+        - rows
+        - start_date
+        - start_month
+      type: object
+    TradePartnersResponse:
+      example:
+        trade_partners:
+          - name: 株式会社マネーフォワードベンチャーズ
+            available: true
+            code: A0000000001
+            invoice_registration_number: '1234567890231'
+            corporate_number: '1234567890231'
+            search_key: 株式会社マネーフォワードベンチャーズ
+          - name: 株式会社マネーフォワードi
+            available: false
+            code: ''
+            invoice_registration_number: ''
+            corporate_number: ''
+            search_key: ''
+      properties:
+        trade_partners:
+          description: 取引先のリスト
+          items:
+            $ref: '#/components/schemas/TradePartnersResponse_trade_partners_inner'
+          nullable: false
+          type: array
+      required:
+        - trade_partners
+      type: object
+    PostTradePartnersRequest:
+      example:
+        trade_partners:
+          - name: 株式会社マネーフォワードベンチャーズ
+            search_key: 株式会社マネーフォワードベンチャーズ
+            invoice_registration_number: '1234567890231'
+            corporate_number: '1234567890231'
+          - name: 株式会社マネーフォワードi
+            search_key: ''
+            invoice_registration_number: ''
+            corporate_number: ''
+      properties:
+        trade_partners:
+          description: 保存する取引先のリスト
+          items:
+            $ref: '#/components/schemas/PostTradePartnersRequest_trade_partners_inner'
+          nullable: false
+          type: array
+      required:
+        - trade_partners
+      type: object
+    ConnectedAccountsResponse:
+      example:
+        connected_accounts:
+          - name: account1
+            id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          - name: account1
+            id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+      properties:
+        connected_accounts:
+          items:
+            $ref: '#/components/schemas/ConnectedAccount'
+          type: array
+      required:
+        - connected_accounts
+      type: object
+    ConnectedAccount:
+      example:
+        name: account1
+        id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+      properties:
+        id:
+          description: ID of the connected account
+          example: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          type: string
+        name:
+          description: Display name of the connected account
+          example: account1
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    PostTransactionsRequest:
+      example:
+        connected_account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+        transactions:
+          - date: '2025-04-01'
+            value: 100
+            side: EXPENSE
+            content: This is the content
+            memo: This is the memo
+      properties:
+        connected_account_id:
+          description: 明細を作成する連携サービスID
+          example: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          type: string
+        transactions:
+          description: 明細のリスト
+          items:
+            $ref: '#/components/schemas/PostTransactionsRequest_transactions_inner'
+          maxItems: 1000
+          minItems: 1
+          type: array
+      required:
+        - connected_account_id
+        - transactions
+      type: object
+    PostTransactionsResponse:
+      example:
+        connected_account_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+        transactions:
+          - id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+            date: '2025-04-01'
+            value: 100
+            side: EXPENSE
+            content: This is the content
+            memo: This is the memo
+          - id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+            date: '2025-05-01'
+            value: 200
+            side: INCOME
+            content: This is the content
+            memo: This is the memo
+      properties:
+        connected_account_id:
+          description: 明細を作成した連携サービスID
+          example: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          type: string
+        transactions:
+          description: 明細のリスト
+          items:
+            $ref: '#/components/schemas/PostTransactionsResponse_transactions_inner'
+          type: array
+      required:
+        - connected_account_id
+        - transactions
+      type: object
+    Error:
+      description: nil
+      properties:
+        XMLName:
+          example: {}
+          type: object
+          x-go-type: xml.Name
+          x-oapi-codegen-extra-tags:
+            xml: error
+        code:
+          enum:
+            - resource_not_found
+            - resource_already_exists
+            - server_busy
+            - request_body_too_large
+            - request_url_too_long
+            - unsupported_http_verb
+          example: resource_not_found
+          type: string
+          x-oapi-codegen-extra-tags:
+            xml: code
+        message:
+          description: nil
+          enum:
+            - The specified resource does not exist.
+            - The specified resource already exists.
+            - The server is currently unable to receive requests. Please try again.
+            - The size of the request body exceeds the maximum size permitted.
+            - The length of the URL exceeds the maximum size permitted.
+            - The resource doesn't support the specified HTTP verb.
+          example: The specified resource does not exist.
+          type: string
+          x-oapi-codegen-extra-tags:
+            xml: message
+      required:
+        - code
+        - message
+      type: object
+    Error400:
+      description: nil
+      example:
+        code: invalid_query_parameter_value
+        message: The HTTP verb specified was not recognized by the server.
+      properties:
+        code:
+          description: nil
+          enum:
+            - invalid_http_verb
+            - invalid_resource_name
+            - invalid_uri
+            - missing_required_header
+            - unsupported_header
+            - invalid_input
+            - invalid_query_parameter_value
+            - missing_required_query_parameter
+            - unsupported_query_parameter
+            - redundant_query_parameter
+            - invalid_request_body_value
+            - missing_required_request_body_key
+            - invalid_request_path_parameter
+          example: invalid_query_parameter_value
+          type: string
+        message:
+          description: nil
+          enum:
+            - The HTTP verb specified was not recognized by the server.
+            - The specified resource name contains invalid characters.
+            - The requested URI does not represent any resource on the server.
+            - A required HTTP header was not specified.
+            - One of the requests inputs is not valid. Target
+            - An invalid value was specified for one of the query parameters in the request URI. Target
+            - An invalid value was specified for one of the path parameters in the request URI. Target
+            - One of the query parameters specified in the request URI is not supported. Target
+            - The page parameter must be larger than 0 (default is 1)
+            - The page parameter must not exceed the total_pages
+            - The per_page parameter must be within 1 and 100 (default is 10)
+            - One of the HTTP headers specified in the request is not supported.
+            - A required parameter was not specified for this request. Target
+            - The following parameters cannot be provided simultaneously. Target
+            - The specified value for one of the request body keys is not valid. Target
+            - The specified value for one of the request body keys is required. Target
+            - The specified value for one of the request body keys must be between 1 and 255 characters. Target
+          example: The HTTP verb specified was not recognized by the server.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    Error401:
+      description: nil
+      example:
+        code: no_authentication_information
+        message: No authorization header.
+      properties:
+        code:
+          description: nil
+          enum:
+            - no_authentication_information
+            - access_token_is_not_active_or_invalid
+          example: no_authentication_information
+          type: string
+        message:
+          description: nil
+          enum:
+            - No authorization header.
+            - Access token supplied is not active or it is invalid.
+          example: No authorization header.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    Error403:
+      description: nil
+      example:
+        code: account_is_disabled
+        message: The specified account is disabled.
+      properties:
+        code:
+          description: nil
+          enum:
+            - account_is_disabled
+            - office_is_disabled
+            - insufficient_permissions
+          example: account_is_disabled
+          type: string
+        message:
+          description: nil
+          enum:
+            - The specified account is disabled.
+            - The specified office is disabled.
+            - The office being accessed does not have sufficient permissions to execute this operation.
+          example: The specified account is disabled.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    Error409:
+      description: nil
+      example:
+        code: no_accounting_period_found
+        message: The specified office doesn't have any accounting period.
+      properties:
+        code:
+          description: nil
+          enum:
+            - no_accounting_period_found
+            - no_office_found
+          example: no_accounting_period_found
+          type: string
+        message:
+          description: nil
+          enum:
+            - The specified office doesn't have any accounting period.
+            - The specified office isn't registered to Cloud Accounting.
+          example: The specified office doesn't have any accounting period.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    Error429:
+      description: nil
+      example:
+        code: too_many_requests
+        message: Operations per second is over the account limit.
+      properties:
+        code:
+          enum:
+            - too_many_requests
+          example: too_many_requests
+          type: string
+        message:
+          description: nil
+          enum:
+            - Operations per second is over the account limit.
+          example: Operations per second is over the account limit.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    Error500:
+      description: nil
+      example:
+        code: operation_timed_out
+        message: The operation could not be completed within the permitted time.
+      properties:
+        code:
+          description: nil
+          enum:
+            - operation_timed_out
+            - internal_error
+          example: operation_timed_out
+          type: string
+        message:
+          description: nil
+          enum:
+            - The operation could not be completed within the permitted time.
+            - The server encountered an internal error. Please retry the request.
+          example: The operation could not be completed within the permitted time.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    JournalError:
+      description: nil
+      example:
+        code: invalid_query_parameter_value
+        message: Accounting period doesn't exist for the fiscal year.
+      properties:
+        code:
+          description: nil
+          enum:
+            - invalid_query_parameter_value
+            - missing_required_query_parameter
+            - missing_required_request_body_key
+            - invalid_request_body_value
+          example: invalid_query_parameter_value
+          type: string
+        message:
+          description: nil
+          enum:
+            - Accounting period doesn't exist for the fiscal year.
+            - Start date is after end date.
+            - Given date is not matching any accounting periods.
+            - Given date is outside the accounting period.
+            - The parameters cannot be provided simultaneously.
+            - Please specify either start_date or end_date.
+            - Please specify creditor and debitor.
+            - Please specify memo of 200 characters or less.
+            - The given id does not exist for this office.
+            - Journal cannot be moved to a different term.
+            - The specified account is inactive.
+          example: Accounting period doesn't exist for the fiscal year.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    VoucherError:
+      description: nil
+      example:
+        code: invalid_request_body_parameter
+        message: The specified value for one of the request body keys is not valid.
+      properties:
+        code:
+          description: nil
+          enum:
+            - invalid_request_body_parameter
+            - internal_error
+          example: invalid_request_body_parameter
+          type: string
+        message:
+          description: nil
+          example: The specified value for one of the request body keys is not valid.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    TransactionError:
+      description: nil
+      example:
+        code: invalid_request_body_parameter
+        message: The specified value for one of the request body keys is not valid.
+      properties:
+        code:
+          description: nil
+          enum:
+            - invalid_request_body_parameter
+            - internal_error
+          example: invalid_request_body_parameter
+          type: string
+        message:
+          description: nil
+          example: The specified value for one of the request body keys is not valid.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    ErrorResponse:
+      description: nil
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/Error'
+          type: array
+      required:
+        - errors
+      type: object
+    ErrorResponse400:
+      description: nil
+      example:
+        errors:
+          - code: invalid_query_parameter_value
+            message: The HTTP verb specified was not recognized by the server.
+          - code: invalid_query_parameter_value
+            message: The HTTP verb specified was not recognized by the server.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/Error400'
+          type: array
+      required:
+        - errors
+      type: object
+    ErrorResponse401:
+      description: nil
+      example:
+        errors:
+          - code: no_authentication_information
+            message: No authorization header.
+          - code: no_authentication_information
+            message: No authorization header.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/Error401'
+          type: array
+      required:
+        - errors
+      type: object
+    ErrorResponse403:
+      description: nil
+      example:
+        errors:
+          - code: account_is_disabled
+            message: The specified account is disabled.
+          - code: account_is_disabled
+            message: The specified account is disabled.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/Error403'
+          type: array
+      required:
+        - errors
+      type: object
+    ErrorResponse409:
+      description: nil
+      example:
+        errors:
+          - code: no_accounting_period_found
+            message: The specified office doesn't have any accounting period.
+          - code: no_accounting_period_found
+            message: The specified office doesn't have any accounting period.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/Error409'
+          type: array
+      required:
+        - errors
+      type: object
+    ErrorResponse429:
+      description: nil
+      example:
+        errors:
+          - code: too_many_requests
+            message: Operations per second is over the account limit.
+          - code: too_many_requests
+            message: Operations per second is over the account limit.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/Error429'
+          type: array
+      required:
+        - errors
+      type: object
+    ErrorResponse500:
+      description: nil
+      example:
+        errors:
+          - code: operation_timed_out
+            message: The operation could not be completed within the permitted time.
+          - code: operation_timed_out
+            message: The operation could not be completed within the permitted time.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/Error500'
+          type: array
+      required:
+        - errors
+      type: object
+    JournalErrorResponse:
+      description: nil
+      example:
+        errors:
+          - code: invalid_query_parameter_value
+            message: Accounting period doesn't exist for the fiscal year.
+          - code: invalid_query_parameter_value
+            message: Accounting period doesn't exist for the fiscal year.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/JournalError'
+          type: array
+      required:
+        - errors
+      type: object
+    TrialBalanceErrorResponse:
+      description: nil
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/TrialBalanceError'
+          type: array
+      required:
+        - errors
+      type: object
+    TransitionErrorResponse:
+      description: nil
+      example:
+        errors:
+          - code: invalid_query_parameter_value
+            message: The given months are not matching with any accounting periods.
+          - code: invalid_query_parameter_value
+            message: The given months are not matching with any accounting periods.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/TransitionError'
+          type: array
+      required:
+        - errors
+      type: object
+    TradePartnersErrorResponse:
+      description: 取引先APIのエラーレスポンス
+      properties:
+        errors:
+          description: エラーリスト
+          items:
+            $ref: '#/components/schemas/TradePartnersError'
+          type: array
+      required:
+        - errors
+      type: object
+    VoucherErrorResponse:
+      description: nil
+      example:
+        errors:
+          - code: invalid_request_body_parameter
+            message: The specified value for one of the request body keys is not valid.
+          - code: invalid_request_body_parameter
+            message: The specified value for one of the request body keys is not valid.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/VoucherError'
+          type: array
+      required:
+        - errors
+      type: object
+    TransactionErrorResponse:
+      description: nil
+      example:
+        errors:
+          - code: invalid_request_body_parameter
+            message: The specified value for one of the request body keys is not valid.
+          - code: invalid_request_body_parameter
+            message: The specified value for one of the request body keys is not valid.
+      properties:
+        errors:
+          description: nil
+          items:
+            $ref: '#/components/schemas/TransactionError'
+          type: array
+      required:
+        - errors
+      type: object
+    Metadata:
+      example:
+        total_count: 101
+        total_pages: 101
+      properties:
+        total_pages:
+          description: nil
+          example: 101
+          nullable: false
+          type: integer
+          x-go-type: uint64
+        total_count:
+          description: nil
+          example: 101
+          nullable: false
+          type: integer
+          x-go-type: uint64
+      required:
+        - total_count
+        - total_pages
+      type: object
+    JournalItem:
+      properties:
+        entered_by:
+          $ref: '#/components/schemas/EnteredBy'
+        id:
+          description: 仕訳ID
+          example: tfAQxNx%2BSnC9teuXKMjdYNpEVoee%2F%2Bn%2B97E9vQmfAupTjPMQ0eZt3lRC7IeI%2FN1L
+          nullable: false
+          type: string
+        number:
+          description: 仕訳番号
+          example: 100
+          nullable: false
+          type: integer
+          x-go-type: uint64
+        term_period:
+          description: 会計年度
+          example: 2020
+          nullable: false
+          type: integer
+          x-go-type: uint64
+        transaction_date:
+          description: 取引日
+          format: date
+          nullable: false
+          type: string
+        is_realized:
+          description: 未実現の仕訳であるかを指定するフラグ
+          example: true
+          nullable: false
+          type: boolean
+        journal_type:
+          description: 決算整理済みの仕訳であるかを指定するフラグ
+          enum:
+            - journal_entry
+            - adjusting_entry
+          example: journal_entry
+          nullable: false
+          type: string
+        create_time:
+          description: 仕訳が作成された日時
+          example: '2015-04-28T01:15:31Z'
+          format: datetime
+          nullable: false
+          type: string
+        update_time:
+          description: 仕訳が更新された日時
+          example: '2015-04-28T01:15:31Z'
+          format: datetime
+          nullable: false
+          type: string
+        branches:
+          items:
+            $ref: '#/components/schemas/JournalLine'
+          type: array
+        tags:
+          description: タグの配列
+          items:
+            type: string
+          type: array
+        memo:
+          description: メモ
+          nullable: true
+          type: string
+        voucher_file_ids:
+          description: 添付された証憑IDの配列
+          items:
+            type: string
+          type: array
+      required:
+        - branches
+        - create_time
+        - entered_by
+        - id
+        - is_realized
+        - journal_type
+        - number
+        - tags
+        - term_period
+        - transaction_date
+        - update_time
+        - voucher_file_ids
+      type: object
+    CRUDJournalLine:
+      properties:
+        remark:
+          description: 摘要
+          example: Sell furniture for 100 yen
+          nullable: true
+          type: string
+        creditor:
+          $ref: '#/components/schemas/CRUDJournalLineDetails'
+        debitor:
+          $ref: '#/components/schemas/CRUDJournalLineDetails'
+      type: object
+    Department:
+      example:
+        search_key: code
+        parent_id: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+        name: Development Department
+        id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+      properties:
+        id:
+          description: 部門ID
+          example: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+          nullable: false
+          type: string
+        name:
+          description: 部門名称
+          example: Development Department
+          nullable: false
+          type: string
+        parent_id:
+          description: 親部門ID
+          example: BowMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          nullable: true
+          type: string
+        search_key:
+          description: 検索キー
+          example: code
+          nullable: true
+          type: string
+      required:
+        - id
+        - name
+        - parent_id
+        - search_key
+      type: object
+    AccountGroups:
+      description: |2
+         - “NONE”: なし
+         - “ASSET”: 資産
+         - “LIABILITY”: 負債
+         - “CAPITAL”: 資本(純資産)
+         - “REVENUE”: 収益
+         - “EXPENSE”: 費用
+      enum:
+        - NONE
+        - ASSET
+        - LIABILITY
+        - CAPITAL
+        - REVENUE
+        - EXPENSE
+      type: string
+    TBReportType:
+      enum:
+        - trial_balance_bs
+        - trial_balance_pl
+      type: string
+    TBColumn:
+      description: nil
+      enum:
+        - opening_balance
+        - debit_amount
+        - credit_amount
+        - closing_balance
+        - ratio
+      type: string
+    TBRow:
+      nullable: true
+      properties:
+        type:
+          $ref: '#/components/schemas/RowType'
+        name:
+          description: nil
+          type: string
+        values:
+          description: nil
+          items:
+            $ref: '#/components/schemas/TBRowValue'
+          type: array
+        rows:
+          description: nil
+          items:
+            $ref: '#/components/schemas/TBRow'
+          type: array
+      required:
+        - name
+        - rows
+        - type
+        - values
+      type: object
+    TransitionReportType:
+      enum:
+        - transition_bs
+        - transition_pl
+      type: string
+    TransitionColumn:
+      description: nil
+      enum:
+        - '4'
+        - '5'
+        - '6'
+        - '7'
+        - '8'
+        - '9'
+        - '10'
+        - '11'
+        - '12'
+        - '1'
+        - '2'
+        - '3'
+        - settlement_balance
+        - total
+      type: string
+    TransitionRow:
+      nullable: true
+      properties:
+        type:
+          $ref: '#/components/schemas/RowType'
+        name:
+          description: nil
+          type: string
+        values:
+          description: nil
+          items:
+            $ref: '#/components/schemas/TransitionRowValue'
+          type: array
+        rows:
+          description: nil
+          items:
+            $ref: '#/components/schemas/TransitionRow'
+          type: array
+      required:
+        - name
+        - rows
+        - type
+        - values
+      type: object
+    TrialBalanceError:
+      description: nil
+      properties:
+        code:
+          description: nil
+          enum:
+            - invalid_query_parameter_value
+            - missing_required_query_parameter
+            - invalid_query_parameter_combination
+          example: invalid_query_parameter_value
+          type: string
+        message:
+          description: nil
+          enum:
+            - The given months are not matching with any accounting periods.
+            - The combination of date parameters combined with month and fiscal year parameters is invalid.
+          example: The given months are not matching with any accounting periods.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    TransitionError:
+      description: nil
+      example:
+        code: invalid_query_parameter_value
+        message: The given months are not matching with any accounting periods.
+      properties:
+        code:
+          description: nil
+          enum:
+            - invalid_query_parameter_value
+            - missing_required_query_parameter
+          example: invalid_query_parameter_value
+          type: string
+        message:
+          description: nil
+          enum:
+            - The given months are not matching with any accounting periods.
+          example: The given months are not matching with any accounting periods.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    TradePartnersError:
+      description: 取引先APIのエラー
+      properties:
+        code:
+          description: 取引先APIのエラーコード
+          enum:
+            - invalid_request_body_value
+          example: invalid_request_body_value
+          type: string
+        message:
+          description: 取引先APIのエラーメッセージ
+          enum:
+            - The specified value for one of the request body keys must be a 13-digit half-width number. Target
+            - The values of corporate_number and invoice_registration_number must be the same.
+            - Maximum 500 trade partners can be registered at once.
+          example: Maximum 500 trade partners can be registered at once.
+          type: string
+      required:
+        - code
+        - message
+      type: object
+    EnteredBy:
+      description: |2-
+         - “JOURNAL_TYPE_NONE”: なし
+         - “JOURNAL_TYPE_NORMAL”: 通常仕訳
+         - “JOURNAL_TYPE_OPENING”: 開始仕訳
+         - “JOURNAL_TYPE_HOME_DEVOTE”: 家事按分機能により作成された仕訳
+         - “JOURNAL_TYPE_DEPRECIATION”: 償却により発生した仕訳
+         - “JOURNAL_TYPE_BILLING”: クラウド請求書から作成された仕訳
+         - “JOURNAL_TYPE_PAYROLL”: クラウド給与から作成された仕訳
+         - “JOURNAL_TYPE_IMPORT”: CSV import によって作成された仕訳
+         - “JOURNAL_TYPE_EXPENSE”: クラウド経費から作成された仕訳
+         - “JOURNAL_TYPE_DEBT”: クラウド債務支払から作成された仕訳
+         - “JOURNAL_TYPE_STREAMED”: streamed (記帳システム)から作成された仕訳
+         - “JOURNAL_TYPE_MOBILE_APP”: モバイルアプリから作成された仕訳
+         - “JOURNAL_TYPE_ME”: マネーフォワードME から作成された仕訳
+         - “JOURNAL_TYPE_AI_OCR”: AI-OCR 機能で作成された仕訳
+         - “JOURNAL_TYPE_E_INVOICE”: デジタルインボイスで作成された仕訳
+         - “JOURNAL_TYPE_EXTERNAL”: APIで作成された仕訳
+         - “JOURNAL_TYPE_DATA_LINKAGE”: データ連携で作成された仕訳
+      enum:
+        - JOURNAL_TYPE_NONE
+        - JOURNAL_TYPE_NORMAL
+        - JOURNAL_TYPE_OPENING
+        - JOURNAL_TYPE_HOME_DEVOTE
+        - JOURNAL_TYPE_DEPRECIATION
+        - JOURNAL_TYPE_BILLING
+        - JOURNAL_TYPE_PAYROLL
+        - JOURNAL_TYPE_IMPORT
+        - JOURNAL_TYPE_EXPENSE
+        - JOURNAL_TYPE_DEBT
+        - JOURNAL_TYPE_STREAMED
+        - JOURNAL_TYPE_MOBILE_APP
+        - JOURNAL_TYPE_ME
+        - JOURNAL_TYPE_AI_OCR
+        - JOURNAL_TYPE_E_INVOICE
+        - JOURNAL_TYPE_EXTERNAL
+        - JOURNAL_TYPE_DATA_LINKAGE
+      type: string
+    JournalLine:
+      properties:
+        remark:
+          description: 摘要
+          example: Sell furniture for 100 yen
+          nullable: true
+          type: string
+        creditor:
+          $ref: '#/components/schemas/JournalLineDetails'
+        debitor:
+          $ref: '#/components/schemas/JournalLineDetails'
+      type: object
+    CRUDJournalLineDetails:
+      nullable: true
+      properties:
+        value:
+          description: 金額
+          example: 100
+          nullable: false
+          type: integer
+          x-go-type: int64
+        account_id:
+          description: 勘定科目ID
+          example: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+          nullable: false
+          type: string
+        tax_id:
+          description: 税区分ID
+          example: 3uHWBCFlkrY_QmW0yo06Eg
+          nullable: true
+          type: string
+        sub_account_id:
+          description: 補助科目ID
+          example: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+          nullable: true
+          type: string
+        department_id:
+          description: 部門ID
+          example: 3uHWBCFlkrY_QmW0yo06Eg
+          nullable: true
+          type: string
+        trade_partner_code:
+          description: 取引先コード
+          example: A0000000001
+          nullable: true
+          type: string
+        invoice_kind:
+          enum:
+            - INVOICE_KIND_NOT_TARGET
+            - INVOICE_KIND_QUALIFIED
+            - INVOICE_KIND_UNQUALIFIED_80
+          example: INVOICE_KIND_QUALIFIED
+          nullable: true
+          type: string
+          description: インボイス区分
+      required:
+        - account_id
+        - value
+      type: object
+    RowType:
+      description: nil
+      enum:
+        - assets
+        - liabilities
+        - net_assets
+        - liabilities_net_assets
+        - financial_statement_item
+        - account
+        - sub_account
+      type: string
+    TBRowValue:
+      description: nil
+      nullable: true
+      type: number
+      x-go-type: '*float64'
+    TransitionRowValue:
+      description: nil
+      format: int64
+      nullable: true
+      type: integer
+    getJournals_400_response:
+      oneOf:
+        - $ref: '#/components/schemas/JournalErrorResponse'
+        - $ref: '#/components/schemas/ErrorResponse400'
+    postVouchers_400_response:
+      oneOf:
+        - $ref: '#/components/schemas/VoucherErrorResponse'
+        - $ref: '#/components/schemas/ErrorResponse400'
+    getReportsTrialBalanceBalanceSheet_400_response:
+      oneOf:
+        - $ref: '#/components/schemas/ErrorResponse400'
+        - $ref: '#/components/schemas/TrialBalanceErrorResponse'
+    postTradePartners_400_response:
+      oneOf:
+        - $ref: '#/components/schemas/ErrorResponse400'
+        - $ref: '#/components/schemas/TradePartnersErrorResponse'
+    CRUDJournalRequest_journal:
+      example:
+        transaction_date: '2015-04-28'
+        journal_type: journal_entry
+        memo: Memo
+        tags:
+          - tag1
+          - tag2
+        branches:
+          - creditor:
+              value: 100
+              tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+              account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+              department_id: 3uHWBCFlkrY_QmW0yo06Eg
+              sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+              trade_partner_code: A0000000001
+              invoice_kind: INVOICE_KIND_QUALIFIED
+            debitor:
+              value: 100
+              tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+              account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+              department_id: 3uHWBCFlkrY_QmW0yo06Eg
+              sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+              trade_partner_code: A0000000001
+              invoice_kind: INVOICE_KIND_QUALIFIED
+            remark: Sell furniture for 100 yen
+          - creditor:
+              value: 1000
+              tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+              account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+              department_id: 3uHWBCFlkrY_QmW0yo06Eg
+              sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+              trade_partner_code: A0000000001
+              invoice_kind: INVOICE_KIND_QUALIFIED
+            debitor:
+              value: 1000
+              tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+              account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+              department_id: 3uHWBCFlkrY_QmW0yo06Eg
+              sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+              trade_partner_code: A0000000001
+              invoice_kind: INVOICE_KIND_QUALIFIED
+            remark: Sell furniture for 100 yen
+      properties:
+        transaction_date:
+          description: 取引日
+          example: '2015-04-28'
+          format: date
+          nullable: false
+          type: string
+        journal_type:
+          description: 決算整理済みの仕訳であるかを指定するフラグ
+          enum:
+            - journal_entry
+            - adjusting_entry
+          example: journal_entry
+          nullable: false
+          type: string
+        branches:
+          description: 最大300行まで作成可能
+          example:
+            - creditor:
+                value: 100
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+                account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                department_id: 3uHWBCFlkrY_QmW0yo06Eg
+                sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                trade_partner_code: A0000000001
+                invoice_kind: INVOICE_KIND_QUALIFIED
+              debitor:
+                value: 1000
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+                account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                department_id: 3uHWBCFlkrY_QmW0yo06Eg
+                sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                trade_partner_code: A0000000001
+                invoice_kind: INVOICE_KIND_QUALIFIED
+              remark: Sell furniture for 100 yen
+            - creditor:
+                value: 1000
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+                account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                department_id: 3uHWBCFlkrY_QmW0yo06Eg
+                sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                trade_partner_code: A0000000001
+                invoice_kind: INVOICE_KIND_QUALIFIED
+              debitor:
+                value: 1000
+                tax_id: 3uHWBCFlkrY_QmW0yo06Eg
+                account_id: owMhLnFvzZ1y9TeF5%2B3QQ%3D%3D
+                department_id: 3uHWBCFlkrY_QmW0yo06Eg
+                sub_account_id: Sb0m10vvYk2dUdLU8aGxgQ%3D%3D
+                trade_partner_code: A0000000001
+                invoice_kind: INVOICE_KIND_QUALIFIED
+              remark: Sell furniture for 100 yen
+              description: 仕訳行の配列
+          items:
+            $ref: '#/components/schemas/CRUDJournalLine'
+          maxItems: 300
+          minItems: 1
+          nullable: false
+          type: array
+        memo:
+          description: メモ
+          example: Memo
+          maxLength: 200
+          nullable: true
+          type: string
+        tags:
+          description: タグの配列
+          example:
+            - tag1
+            - tag2
+          items:
+            maxLength: 20
+            type: string
+          type: array
+      required:
+        - branches
+        - journal_type
+        - transaction_date
+      type: object
+    PostVouchersRequest_voucher_files_inner:
+      properties:
+        file_name:
+          description: 証憑名
+          example: file1
+          maxLength: 255
+          minLength: 1
+          nullable: false
+          type: string
+        file_data:
+          description: Base64エンコード済の証憑データ
+          example: YmFzZTY044Ko44Oz44Kz44O844OH44Kj44Oz44Kw
+          nullable: false
+          type: string
+      required:
+        - file_data
+        - file_name
+      type: object
+    PostVouchersResponse_voucher_file_ids_inner:
+      properties:
+        file_name:
+          description: 証憑名
+          example: file1
+          nullable: false
+          type: string
+        file_id:
+          description: 証憑ID
+          example: a60cd25d-c0bc-46cf-b2af-3614e21b7fe5
+          nullable: false
+          type: string
+      required:
+        - file_id
+        - file_name
+      type: object
+    TradePartnersResponse_trade_partners_inner:
+      properties:
+        name:
+          description: 取引先名称
+          example: 株式会社マネーフォワードベンチャーズ
+          nullable: false
+          type: string
+        available:
+          description: 有効
+          example: true
+          nullable: false
+          type: boolean
+        code:
+          description: 取引先コード
+          example: A0000000001
+          nullable: false
+          type: string
+        invoice_registration_number:
+          description: 適格請求書発行事業者登録番号
+          example: '1234567890231'
+          nullable: false
+          type: string
+        corporate_number:
+          description: 法人番号
+          example: '1234567890231'
+          nullable: false
+          type: string
+        search_key:
+          description: 取引先検索名称
+          example: 株式会社マネーフォワードベンチャーズ
+          nullable: false
+          type: string
+      required:
+        - available
+        - code
+        - corporate_number
+        - invoice_registration_number
+        - name
+        - search_key
+      type: object
+    PostTradePartnersRequest_trade_partners_inner:
+      properties:
+        name:
+          description: 取引先名称
+          example: 株式会社マネーフォワードベンチャーズ
+          maxLength: 255
+          minLength: 1
+          nullable: false
+          type: string
+        search_key:
+          description: 取引先検索名称
+          example: 株式会社マネーフォワードベンチャーズ
+          nullable: true
+          type: string
+          x-omitempty: true
+        invoice_registration_number:
+          description: 適格請求書発行事業者登録番号
+          example: '1234567890231'
+          nullable: true
+          type: string
+          x-omitempty: true
+        corporate_number:
+          description: 法人番号
+          example: '1234567890231'
+          nullable: true
+          type: string
+          x-omitempty: true
+        available:
+          default: true
+          description: nil
+          example: true
+          nullable: true
+          type: boolean
+          x-omitempty: true
+      required:
+        - name
+      type: object
+    PostTransactionsRequest_transactions_inner:
+      properties:
+        date:
+          description: 取引日
+          example: '2025-04-01'
+          format: date
+          type: string
+        value:
+          description: 取引金額
+          example: 100
+          maximum: 999999999999
+          minimum: 1
+          type: integer
+        side:
+          description: 収入または支出
+          enum:
+            - INCOME
+            - EXPENSE
+          example: EXPENSE
+          type: string
+        content:
+          description: 取引内容
+          example: This is the content
+          maxLength: 100
+          minLength: 1
+          type: string
+        memo:
+          description: |-
+            取引メモ<br />
+            最大長は200文字です。ただし含まれる文字種の比率によってはそれよりも短くなります。（全てASCII文字であれば200文字、全て全角文字であれば74文字が目安。）
+          example: This is the memo
+          maxLength: 200
+          nullable: true
+          type: string
+      required:
+        - content
+        - date
+        - side
+        - value
+      type: object
+    PostTransactionsResponse_transactions_inner:
+      properties:
+        id:
+          description: 明細のID
+          example: '123456'
+          type: string
+        date:
+          description: 取引日
+          example: '2025-04-01'
+          format: date
+          type: string
+        value:
+          description: 取引金額
+          example: 100
+          type: integer
+        side:
+          description: 収入または支出
+          enum:
+            - INCOME
+            - EXPENSE
+          example: EXPENSE
+          type: string
+        content:
+          description: 取引内容
+          example: This is the content
+          type: string
+        memo:
+          description: 取引メモ
+          example: This is the memo
+          nullable: true
+          type: string
+      required:
+        - content
+        - date
+        - id
+        - side
+        - value
+      type: object
+  securitySchemes:
+    OAuth2:
+      description: 本 API は、OAuth 2.0 を 用いて認可を行います。
+      flows:
+        authorizationCode:
+          authorizationUrl: https://api.biz.moneyforward.com/authorize
+          scopes:
+            mfc/accounting/offices.read: 事業者情報の取得
+            mfc/accounting/accounts.read: 勘定科目の参照、補助科目の参照
+            mfc/accounting/departments.read: 部門の参照
+            mfc/accounting/journal.read: 仕訳の参照
+            mfc/accounting/journal.write: 仕訳の登録、更新、削除
+            mfc/accounting/voucher.write: 証憑の登録、削除
+            mfc/accounting/report.read: 帳票の参照
+            mfc/accounting/taxes.read: 税の参照
+            mfc/accounting/trade_partners.read: 取引先の参照
+            mfc/accounting/trade_partners.write: 取引先の登録
+            mfc/accounting/connected_account.read: 連携サービスの参照
+            mfc/accounting/transaction.write: 明細の作成、更新
+          tokenUrl: https://api.biz.moneyforward.com/token
+      type: oauth2
