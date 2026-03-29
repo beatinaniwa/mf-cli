@@ -92,10 +92,9 @@ func RefreshAccessToken(ctx context.Context, cfg *config.Config, token *Token) (
 	data := url.Values{
 		"grant_type":    {"refresh_token"},
 		"refresh_token": {token.RefreshToken},
-		"client_id":     {cfg.ClientID},
 	}
-	if cfg.ClientSecret != "" {
-		data.Set("client_secret", cfg.ClientSecret)
+	if cfg.ClientSecret == "" {
+		data.Set("client_id", cfg.ClientID)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(data.Encode()))
@@ -103,6 +102,9 @@ func RefreshAccessToken(ctx context.Context, cfg *config.Config, token *Token) (
 		return nil, fmt.Errorf("creating refresh request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if cfg.ClientSecret != "" {
+		req.SetBasicAuth(cfg.ClientID, cfg.ClientSecret)
+	}
 
 	httpClient := &http.Client{Timeout: 30 * time.Second}
 	resp, err := httpClient.Do(req)

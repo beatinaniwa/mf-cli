@@ -17,10 +17,19 @@ import (
 	"github.com/beatinaniwa/mf-cli/internal/config"
 )
 
-const (
-	authorizationURL = "https://api.biz.moneyforward.com/authorize"
-	tokenURL         = "https://api.biz.moneyforward.com/token"
-)
+const authorizationURL = "https://api.biz.moneyforward.com/authorize"
+
+// tokenURL is the OAuth token endpoint. It is a var (not const) so tests can
+// override it with an httptest server URL.
+var tokenURL = "https://api.biz.moneyforward.com/token"
+
+// OverrideTokenURL replaces the token endpoint and returns a restore function.
+// Intended for use in tests from external packages.
+func OverrideTokenURL(u string) func() {
+	orig := tokenURL
+	tokenURL = u
+	return func() { tokenURL = orig }
+}
 
 // DefaultScopes contains read-only scopes for MoneyForward Accounting API.
 var DefaultScopes = []string{
@@ -94,11 +103,10 @@ func ExchangeCode(ctx context.Context, cfg *config.Config, code, codeVerifier st
 		"grant_type":    {"authorization_code"},
 		"code":          {code},
 		"redirect_uri":  {fmt.Sprintf("http://127.0.0.1:%d/callback", cfg.AuthPort)},
-		"client_id":     {cfg.ClientID},
 		"code_verifier": {codeVerifier},
 	}
-	if cfg.ClientSecret != "" {
-		data.Set("client_secret", cfg.ClientSecret)
+	if cfg.ClientSecret == "" {
+		data.Set("client_id", cfg.ClientID)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(data.Encode()))
@@ -106,6 +114,9 @@ func ExchangeCode(ctx context.Context, cfg *config.Config, code, codeVerifier st
 		return nil, fmt.Errorf("creating token request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if cfg.ClientSecret != "" {
+		req.SetBasicAuth(cfg.ClientID, cfg.ClientSecret)
+	}
 
 	httpClient := &http.Client{Timeout: 30 * time.Second}
 	resp, err := httpClient.Do(req)
