@@ -189,15 +189,14 @@ mf journals create --json '{"..."}' --dry-run
 
 ### 設定ファイル
 
-設定ファイルの保存場所は OS の `UserConfigDir` に基づきます:
+設定ファイルの保存場所は [XDG Base Directory](https://specifications.freedesktop.org/basedir-spec/latest/) に準拠します:
 
-| OS | パス |
-|----|------|
-| macOS | `~/Library/Application Support/mf-cli/` |
-| Linux | `~/.config/mf-cli/` |
-| Windows | `%AppData%\mf-cli\` |
-
-`MF_CONFIG_DIR` 環境変数でオーバーライドできます。
+| 条件 | パス |
+|------|------|
+| `MF_CONFIG_DIR` 設定時 | `$MF_CONFIG_DIR/` |
+| `XDG_CONFIG_HOME` 設定時 | `$XDG_CONFIG_HOME/mf-cli/` |
+| デフォルト（macOS/Linux） | `~/.config/mf-cli/` |
+| デフォルト（Windows） | `%AppData%\mf-cli\` |
 
 #### config.json
 
