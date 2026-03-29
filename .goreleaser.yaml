@@ -1,0 +1,30 @@
+version: 2
+
+builds:
+  - main: .
+    binary: mf
+    ldflags:
+      - -s -w
+      - -X github.com/beatinaniwa/mf-cli/cmd.version={{.Version}}
+      - -X github.com/beatinaniwa/mf-cli/cmd.commit={{.ShortCommit}}
+      - -X github.com/beatinaniwa/mf-cli/cmd.date={{.Date}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - format: tar.gz
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    format_overrides:
+      - goos: windows
+        format: zip
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
