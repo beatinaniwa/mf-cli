@@ -74,15 +74,15 @@ func resolveConfigDir() (string, error) {
 	if v := os.Getenv("MF_CONFIG_DIR"); v != "" {
 		return v, nil
 	}
-	if v := os.Getenv("XDG_CONFIG_HOME"); v != "" && filepath.IsAbs(v) {
-		return filepath.Join(v, "mf-cli"), nil
-	}
 	if runtime.GOOS == "windows" {
 		base, err := os.UserConfigDir()
 		if err != nil {
 			return "", err
 		}
 		return filepath.Join(base, "mf-cli"), nil
+	}
+	if v := os.Getenv("XDG_CONFIG_HOME"); v != "" && filepath.IsAbs(v) {
+		return filepath.Join(v, "mf-cli"), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
