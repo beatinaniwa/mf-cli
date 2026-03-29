@@ -681,12 +681,6 @@ func freePort(t *testing.T) int {
 	return port
 }
 
-// callbackServerResult is shared by StartCallbackServer tests.
-type callbackServerResult struct {
-	code string
-	err  error
-}
-
 func TestStartCallbackServer_Success(t *testing.T) {
 	state := "test-state-abc"
 	code := "auth-code-xyz"

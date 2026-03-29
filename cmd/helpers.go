@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -36,25 +38,18 @@ func outputResult(data []byte, tableRenderer func([]byte)) {
 		data = filtered
 	}
 
-	// Write raw JSON to stdout.
-	var indented json.RawMessage
-	if err := json.Unmarshal(data, &indented); err != nil {
-		// If it's not valid JSON, write as-is.
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, data, "", "  "); err != nil {
 		fmt.Fprintln(os.Stdout, string(data))
 		return
 	}
-	pretty, err := json.MarshalIndent(indented, "", "  ")
-	if err != nil {
-		fmt.Fprintln(os.Stdout, string(data))
-		return
-	}
-	fmt.Fprintln(os.Stdout, string(pretty))
+	fmt.Fprintln(os.Stdout, buf.String())
 }
 
 // exitError prints an error in JSON format to stderr and exits.
 func exitError(err error, code int) {
-	apiErr, ok := err.(*api.APIError)
-	if ok {
+	var apiErr *api.APIError
+	if errors.As(err, &apiErr) {
 		output.PrintError(os.Stderr, apiErr.Error(), apiErr.StatusCode, apiErr.Operation, apiErr.Errors, apiErr.RawResponse)
 	} else {
 		output.PrintError(os.Stderr, err.Error(), 0, "", nil, "")
@@ -88,9 +83,3 @@ func handleDryRun(client *api.Client, method, path string, body any) {
 	fmt.Fprintln(os.Stdout, string(data))
 }
 
-func unmarshalOrExit(data []byte, v any) {
-	if err := json.Unmarshal(data, v); err != nil {
-		output.PrintError(os.Stderr, fmt.Sprintf("failed to parse response: %s", err), 0, "", nil, "")
-		os.Exit(1)
-	}
-}

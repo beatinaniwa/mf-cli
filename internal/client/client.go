@@ -49,7 +49,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values) 
 		return nil, fmt.Errorf("getting token: %w", err)
 	}
 
-	status, body, resp, err := c.sendRequest(ctx, method, path, query, token)
+	status, body, resp, err := c.sendRequest(ctx, method, path, query, token) //nolint:bodyclose // body is closed inside sendRequest
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values) 
 		if refreshErr != nil {
 			return nil, fmt.Errorf("refreshing token: %w", refreshErr)
 		}
-		status, body, resp, err = c.sendRequest(ctx, method, path, query, newToken)
+		status, body, resp, err = c.sendRequest(ctx, method, path, query, newToken) //nolint:bodyclose // body is closed inside sendRequest
 		if err != nil {
 			return nil, err
 		}
@@ -115,7 +115,7 @@ func (c *Client) retryWithBackoff(ctx context.Context, method, path string, quer
 		case <-time.After(delay):
 		}
 
-		status, body, resp, err := c.sendRequest(ctx, method, path, query, token)
+		status, body, resp, err := c.sendRequest(ctx, method, path, query, token) //nolint:bodyclose // body is closed inside sendRequest
 		if err != nil {
 			return nil, err
 		}

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -184,8 +185,8 @@ func TestDo_401_RefreshFails_ReturnsOriginalError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error")
 	}
-	apiErr, ok := err.(*APIError)
-	if !ok {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
 		t.Fatalf("expected *APIError, got %T: %v", err, err)
 	}
 	if apiErr.StatusCode != 401 {
@@ -224,8 +225,8 @@ func TestDo_401_RefreshSuccess_RetryStillFails(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error when retry also returns 401")
 	}
-	apiErr, ok := err.(*APIError)
-	if !ok {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
 		t.Fatalf("expected *APIError, got %T", err)
 	}
 	if apiErr.StatusCode != 401 {
@@ -346,8 +347,8 @@ func TestDo_POST_429_ReturnsErrorWithRetryAfter(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for POST 429")
 	}
-	apiErr, ok := err.(*APIError)
-	if !ok {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
 		t.Fatalf("expected *APIError, got %T", err)
 	}
 	if apiErr.StatusCode != 429 {
@@ -374,7 +375,10 @@ func TestDo_POST_429_NoRetryAfterHeader(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for POST 429")
 	}
-	apiErr := err.(*APIError)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *APIError, got %T", err)
+	}
 	if apiErr.Operation != "rate limited (429)" {
 		t.Errorf("Operation = %q, want %q", apiErr.Operation, "rate limited (429)")
 	}
@@ -400,8 +404,8 @@ func TestDo_400_ReturnsAPIError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for 400")
 	}
-	apiErr, ok := err.(*APIError)
-	if !ok {
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
 		t.Fatalf("expected *APIError, got %T", err)
 	}
 	if apiErr.StatusCode != 400 {
@@ -428,7 +432,10 @@ func TestDo_404_ReturnsAPIError(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for 404")
 	}
-	apiErr := err.(*APIError)
+	var apiErr *APIError
+	if !errors.As(err, &apiErr) {
+		t.Fatalf("expected *APIError, got %T", err)
+	}
 	if apiErr.StatusCode != 404 {
 		t.Errorf("StatusCode = %d, want 404", apiErr.StatusCode)
 	}
