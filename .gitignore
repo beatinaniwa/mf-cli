@@ -7,3 +7,8 @@ token.json
 config.json
 .DS_Store
 *.test
+coverage.out
+coverage.html
+dist/
+token.json.lock
+token.json.tmp

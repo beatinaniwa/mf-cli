@@ -1,0 +1,32 @@
+version: "2"
+
+linters:
+  enable:
+    - bodyclose
+    - errorlint
+    - misspell
+  settings:
+    errcheck:
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - fmt.Print
+        - fmt.Printf
+        - fmt.Println
+        - (io.Writer).Write
+        - (*text/tabwriter.Writer).Flush
+        - (*github.com/spf13/cobra.Command).MarkFlagRequired
+        - (*net/http.Server).Serve
+        - (*net/http.Server).Shutdown
+        - (*github.com/gofrs/flock.Flock).Unlock
+        - os.Remove
+        - (*encoding/json.Encoder).Encode
+        - (*encoding/json.Decoder).Decode
+        - (net/http.ResponseWriter).Write
+        - (io.Closer).Close
+        - (net.Listener).Close
+        - (*net.TCPListener).Close
+
+run:
+  timeout: 5m
