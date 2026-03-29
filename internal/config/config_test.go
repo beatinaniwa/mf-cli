@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -138,6 +139,63 @@ func TestLoad_InvalidJSON(t *testing.T) {
 	_, err := Load()
 	if err == nil {
 		t.Fatal("Load() should return error for invalid JSON in config file")
+	}
+}
+
+func TestResolveConfigDir_XDGConfigHome(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows does not recognise /custom/xdg as absolute")
+	}
+	t.Setenv("MF_CONFIG_DIR", "")
+	t.Setenv("XDG_CONFIG_HOME", "/custom/xdg")
+
+	dir, err := resolveConfigDir()
+	if err != nil {
+		t.Fatalf("resolveConfigDir() returned error: %v", err)
+	}
+	want := filepath.Join("/custom/xdg", "mf-cli")
+	if dir != want {
+		t.Errorf("resolveConfigDir() = %q, want %q", dir, want)
+	}
+}
+
+func TestResolveConfigDir_DefaultFallback(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("default fallback on Windows uses AppData, not ~/.config")
+	}
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+	t.Setenv("MF_CONFIG_DIR", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
+
+	dir, err := resolveConfigDir()
+	if err != nil {
+		t.Fatalf("resolveConfigDir() returned error: %v", err)
+	}
+
+	want := filepath.Join(tmpHome, ".config", "mf-cli")
+	if dir != want {
+		t.Errorf("resolveConfigDir() = %q, want %q", dir, want)
+	}
+}
+
+func TestResolveConfigDir_RelativeXDGIgnored(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("XDG fallback test not applicable on Windows")
+	}
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+	t.Setenv("MF_CONFIG_DIR", "")
+	t.Setenv("XDG_CONFIG_HOME", "relative/path")
+
+	dir, err := resolveConfigDir()
+	if err != nil {
+		t.Fatalf("resolveConfigDir() returned error: %v", err)
+	}
+
+	want := filepath.Join(tmpHome, ".config", "mf-cli")
+	if dir != want {
+		t.Errorf("resolveConfigDir() = %q, want %q (relative XDG_CONFIG_HOME should be ignored)", dir, want)
 	}
 }
 
