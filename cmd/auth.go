@@ -35,6 +35,10 @@ var authLoginCmd = &cobra.Command{
 		}
 
 		// Determine scopes.
+		if err := cfg.RequireClientID(); err != nil {
+			exitError(err, 1)
+		}
+
 		scopes := auth.DefaultScopes
 		if envScopes := os.Getenv("MF_SCOPES"); envScopes != "" {
 			scopes = strings.Split(envScopes, " ")

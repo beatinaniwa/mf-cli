@@ -128,6 +128,9 @@ func RefreshAccessToken(ctx context.Context, cfg *config.Config, token *Token) (
 	if newToken.RefreshToken == "" {
 		newToken.RefreshToken = token.RefreshToken
 	}
+	if len(newToken.Scopes) == 0 {
+		newToken.Scopes = token.Scopes
+	}
 	return &newToken, nil
 }
 
