@@ -1,0 +1,9 @@
+/mf
+/mf-cli
+*.exe
+vendor/
+.env
+token.json
+config.json
+.DS_Store
+*.test
