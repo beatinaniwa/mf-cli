@@ -16,9 +16,9 @@ import (
 
 func TestAPIError_Error_WithErrors(t *testing.T) {
 	tests := []struct {
-		name     string
-		apiErr   APIError
-		wantSub  string
+		name    string
+		apiErr  APIError
+		wantSub string
 	}{
 		{
 			name: "single error detail",
@@ -685,5 +685,41 @@ func TestNewClient_SetsBaseURL(t *testing.T) {
 	}
 	if client.httpClient == nil {
 		t.Error("httpClient should not be nil")
+	}
+}
+
+func TestParseErrorResponse_OAuthInsufficientScope(t *testing.T) {
+	body := []byte(`{"error":"insufficient_scope","error_description":"need invoice scope","error_uri":"https://docs.example.test/oauth"}`)
+	apiErr := ParseErrorResponse(403, body)
+	if len(apiErr.Errors) != 1 {
+		t.Fatalf("expected 1 error detail, got %d", len(apiErr.Errors))
+	}
+	if apiErr.Errors[0].Code != "insufficient_scope" {
+		t.Errorf("Code = %q", apiErr.Errors[0].Code)
+	}
+	if !strings.Contains(apiErr.Errors[0].Message, "need invoice scope") {
+		t.Errorf("Message = %q", apiErr.Errors[0].Message)
+	}
+	if !strings.Contains(apiErr.Errors[0].Message, "https://docs.example.test/oauth") {
+		t.Errorf("Message missing error_uri: %q", apiErr.Errors[0].Message)
+	}
+}
+
+func TestParseErrorResponse_OAuthErrorOnly(t *testing.T) {
+	body := []byte(`{"error":"invalid_scope"}`)
+	apiErr := ParseErrorResponse(403, body)
+	if len(apiErr.Errors) != 1 || apiErr.Errors[0].Code != "invalid_scope" {
+		t.Errorf("Errors = %+v", apiErr.Errors)
+	}
+}
+
+func TestParseErrorResponse_NonOAuthBodyFallsBackToRaw(t *testing.T) {
+	body := []byte(`{"unrelated":"value"}`)
+	apiErr := ParseErrorResponse(500, body)
+	if len(apiErr.Errors) != 0 {
+		t.Errorf("Errors should be empty: %+v", apiErr.Errors)
+	}
+	if apiErr.RawResponse != string(body) {
+		t.Errorf("RawResponse = %q", apiErr.RawResponse)
 	}
 }

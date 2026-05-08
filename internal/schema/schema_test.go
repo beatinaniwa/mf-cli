@@ -138,8 +138,8 @@ func TestListResources_ReturnsSortedList(t *testing.T) {
 	s := mustNewSchema(t, testSpecYAML)
 	resources := s.ListResources()
 
-	if len(resources) != len(resourcePathMap) {
-		t.Fatalf("ListResources() returned %d items, want %d", len(resources), len(resourcePathMap))
+	if len(resources) != len(accountingResourcePathMap) {
+		t.Fatalf("ListResources() returned %d items, want %d", len(resources), len(accountingResourcePathMap))
 	}
 
 	// Verify sorted order.
@@ -468,7 +468,7 @@ func TestExtractParamType_ArrayItemsNoType(t *testing.T) {
 func TestExtractScope_NoSecurity(t *testing.T) {
 	t.Parallel()
 	opData := map[string]any{}
-	got := extractScope(opData)
+	got := extractScope(opData, nil, "")
 	if got != "" {
 		t.Errorf("extractScope() = %q, want empty", got)
 	}
@@ -483,7 +483,7 @@ func TestExtractScope_OAuth2WithScope(t *testing.T) {
 			},
 		},
 	}
-	got := extractScope(opData)
+	got := extractScope(opData, nil, "")
 	if got != "read:accounts" {
 		t.Errorf("extractScope() = %q, want %q", got, "read:accounts")
 	}
@@ -502,7 +502,7 @@ func TestExtractScope_NonOAuth2First(t *testing.T) {
 			},
 		},
 	}
-	got := extractScope(opData)
+	got := extractScope(opData, nil, "")
 	if got != "write:data" {
 		t.Errorf("extractScope() = %q, want %q", got, "write:data")
 	}
@@ -517,7 +517,7 @@ func TestExtractScope_OAuth2EmptyScopes(t *testing.T) {
 			},
 		},
 	}
-	got := extractScope(opData)
+	got := extractScope(opData, nil, "")
 	if got != "" {
 		t.Errorf("extractScope() = %q, want empty", got)
 	}
@@ -530,7 +530,7 @@ func TestExtractScope_SecurityEntryNotMap(t *testing.T) {
 			"not a map",
 		},
 	}
-	got := extractScope(opData)
+	got := extractScope(opData, nil, "")
 	if got != "" {
 		t.Errorf("extractScope() = %q, want empty", got)
 	}
@@ -670,5 +670,299 @@ func TestCleanDescription_CombinedHTMLAndBlankLines(t *testing.T) {
 	want := "Returns the office details.\nWith extra info."
 	if got != want {
 		t.Errorf("cleanDescription(%q) = %q, want %q", input, got, want)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Invoice + path-item parameter merge + requestBody $ref tests
+// ---------------------------------------------------------------------------
+
+const invoiceSpecYAML = `
+openapi: 3.1.0
+info:
+  title: Invoice API
+  version: 1.0.0
+servers:
+  - url: /api/v3
+paths:
+  /billings:
+    get:
+      operationId: get-billings
+      summary: Get billings
+      parameters:
+        - schema:
+            type: integer
+            minimum: 1
+          in: query
+          name: page
+        - schema:
+            type: string
+          in: query
+          name: q
+      security:
+        - AccessToken:
+            - mfc/invoice/data.read
+  /invoice_template_billings:
+    post:
+      operationId: post-invoice-template-billings
+      summary: Create new invoice template billing
+      requestBody:
+        $ref: '#/components/requestBodies/BillingNewTemplateCreateRequest'
+      security:
+        - AccessToken:
+            - mfc/invoice/data.write
+  /partners/{partner_id}/departments/{department_id}:
+    parameters:
+      - schema:
+          type: string
+        name: partner_id
+        in: path
+        required: true
+      - schema:
+          type: string
+        name: department_id
+        in: path
+        required: true
+    get:
+      operationId: get-partner-department
+      summary: Get a department
+      security:
+        - AccessToken:
+            - mfc/invoice/data.read
+components:
+  requestBodies:
+    BillingNewTemplateCreateRequest:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BillingNewTemplate'
+  schemas:
+    BillingNewTemplate:
+      type: object
+`
+
+func TestNewInvoice_ListsInvoiceResources(t *testing.T) {
+	t.Parallel()
+	s, err := NewInvoice([]byte(invoiceSpecYAML))
+	if err != nil {
+		t.Fatalf("NewInvoice() error: %v", err)
+	}
+	got := s.ListResources()
+	want := []string{"invoice-departments", "invoice-items", "invoice-partners", "invoices"}
+	if len(got) != len(want) {
+		t.Fatalf("ListResources() = %v, want %v", got, want)
+	}
+	for i, name := range want {
+		if got[i] != name {
+			t.Errorf("ListResources()[%d] = %q, want %q", i, got[i], name)
+		}
+	}
+}
+
+func TestSchema_Independent_Accounting_And_Invoice(t *testing.T) {
+	t.Parallel()
+	a, err := NewAccounting([]byte(testSpecYAML))
+	if err != nil {
+		t.Fatalf("NewAccounting error: %v", err)
+	}
+	b, err := NewInvoice([]byte(invoiceSpecYAML))
+	if err != nil {
+		t.Fatalf("NewInvoice error: %v", err)
+	}
+	accounting := a.ListResources()
+	invoice := b.ListResources()
+
+	for _, r := range accounting {
+		if strings.HasPrefix(r, "invoice") {
+			t.Errorf("accounting schema unexpectedly contains %q", r)
+		}
+	}
+	for _, r := range invoice {
+		if !strings.HasPrefix(r, "invoice") {
+			t.Errorf("invoice schema unexpectedly contains %q", r)
+		}
+	}
+}
+
+func TestDescribe_InvoicesShowsCreatePathAndScope(t *testing.T) {
+	t.Parallel()
+	s, err := NewInvoice([]byte(invoiceSpecYAML))
+	if err != nil {
+		t.Fatalf("NewInvoice error: %v", err)
+	}
+	info, err := s.Describe("invoices")
+	if err != nil {
+		t.Fatalf("Describe error: %v", err)
+	}
+	var foundCreate bool
+	for _, op := range info.Operations {
+		if op.Path == "/invoice_template_billings" && op.Method == "POST" {
+			foundCreate = true
+			if op.RequiredScope != "mfc/invoice/data.write" {
+				t.Errorf("RequiredScope = %q, want mfc/invoice/data.write", op.RequiredScope)
+			}
+			if op.RequestBodySchemaRef != "BillingNewTemplate" {
+				t.Errorf("RequestBodySchemaRef = %q, want BillingNewTemplate", op.RequestBodySchemaRef)
+			}
+		}
+	}
+	if !foundCreate {
+		t.Error("did not find POST /invoice_template_billings in describe output")
+	}
+}
+
+func TestDescribe_InvoiceDepartments_PathParametersMerged(t *testing.T) {
+	t.Parallel()
+	s, err := NewInvoice([]byte(invoiceSpecYAML))
+	if err != nil {
+		t.Fatalf("NewInvoice error: %v", err)
+	}
+	info, err := s.Describe("invoice-departments")
+	if err != nil {
+		t.Fatalf("Describe error: %v", err)
+	}
+	// Find the get operation on the nested path and verify both
+	// path parameters appear after the path-level merge.
+	var op *OperationInfo
+	for i := range info.Operations {
+		if info.Operations[i].Path == "/partners/{partner_id}/departments/{department_id}" && info.Operations[i].Method == "GET" {
+			op = &info.Operations[i]
+			break
+		}
+	}
+	if op == nil {
+		t.Fatal("did not find nested department GET operation")
+	}
+	want := map[string]bool{"partner_id": false, "department_id": false}
+	for _, p := range op.Parameters {
+		if p.In != "path" {
+			continue
+		}
+		if _, ok := want[p.Name]; ok {
+			want[p.Name] = true
+		}
+	}
+	for name, found := range want {
+		if !found {
+			t.Errorf("path parameter %q not found after merge; got: %+v", name, op.Parameters)
+		}
+	}
+}
+
+func TestExtractScope_AccessTokenKey(t *testing.T) {
+	t.Parallel()
+	op := map[string]any{
+		"security": []any{
+			map[string]any{
+				"AccessToken": []any{"mfc/invoice/data.write"},
+			},
+		},
+	}
+	got := extractScope(op, nil, "")
+	if got != "mfc/invoice/data.write" {
+		t.Errorf("extractScope = %q, want mfc/invoice/data.write", got)
+	}
+}
+
+func TestExtractScope_FallsBackToTopLevel(t *testing.T) {
+	t.Parallel()
+	op := map[string]any{} // no operation-level security
+	spec := map[string]any{
+		"security": []any{
+			map[string]any{
+				"AccessToken": []any{"mfc/invoice/data.read", "mfc/invoice/data.write"},
+			},
+		},
+	}
+	got := extractScope(op, spec, "GET")
+	if got != "mfc/invoice/data.read" {
+		t.Errorf("extractScope = %q, want top-level fallback mfc/invoice/data.read", got)
+	}
+}
+
+func TestExtractScope_OperationOverridesTopLevel(t *testing.T) {
+	t.Parallel()
+	op := map[string]any{
+		"security": []any{
+			map[string]any{"AccessToken": []any{"override.scope"}},
+		},
+	}
+	spec := map[string]any{
+		"security": []any{
+			map[string]any{"AccessToken": []any{"top-level.scope"}},
+		},
+	}
+	got := extractScope(op, spec, "GET")
+	if got != "override.scope" {
+		t.Errorf("extractScope = %q, operation should override", got)
+	}
+}
+
+func TestExtractScope_OperationEmptySecurityOptsOut(t *testing.T) {
+	t.Parallel()
+	op := map[string]any{"security": []any{}}
+	spec := map[string]any{
+		"security": []any{
+			map[string]any{"AccessToken": []any{"top-level.scope"}},
+		},
+	}
+	if got := extractScope(op, spec, "GET"); got != "" {
+		t.Errorf("explicit empty security should opt out, got %q", got)
+	}
+}
+
+func TestExtractScope_GETPrefersReadOverWrite(t *testing.T) {
+	t.Parallel()
+	// Mirrors the invoice spec global security: write listed first.
+	spec := map[string]any{
+		"security": []any{
+			map[string]any{"AccessToken": []any{"mfc/invoice/data.write", "mfc/invoice/data.read"}},
+		},
+	}
+	op := map[string]any{} // no operation-level security
+	if got := extractScope(op, spec, "GET"); got != "mfc/invoice/data.read" {
+		t.Errorf("GET should prefer .read scope, got %q", got)
+	}
+}
+
+func TestExtractScope_POSTPrefersWriteOverRead(t *testing.T) {
+	t.Parallel()
+	spec := map[string]any{
+		"security": []any{
+			map[string]any{"AccessToken": []any{"mfc/invoice/data.read", "mfc/invoice/data.write"}},
+		},
+	}
+	op := map[string]any{}
+	if got := extractScope(op, spec, "POST"); got != "mfc/invoice/data.write" {
+		t.Errorf("POST should prefer .write scope, got %q", got)
+	}
+}
+
+func TestExtractScope_FallsBackToFirstWhenNoSuffixMatches(t *testing.T) {
+	t.Parallel()
+	op := map[string]any{
+		"security": []any{
+			map[string]any{"OAuth2": []any{"custom-scope"}},
+		},
+	}
+	if got := extractScope(op, nil, "GET"); got != "custom-scope" {
+		t.Errorf("got %q, want fallback to first scope", got)
+	}
+}
+
+func TestMergeParameters_OperationOverridesPathLevel(t *testing.T) {
+	t.Parallel()
+	pathLevel := []ParameterInfo{
+		{Name: "id", In: "path", Required: true, Type: "string"},
+	}
+	opLevel := []ParameterInfo{
+		{Name: "id", In: "path", Required: true, Type: "integer"},
+	}
+	merged := mergeParameters(pathLevel, opLevel)
+	if len(merged) != 1 {
+		t.Fatalf("merged length = %d, want 1", len(merged))
+	}
+	if merged[0].Type != "integer" {
+		t.Errorf("operation override lost: type = %q, want integer", merged[0].Type)
 	}
 }

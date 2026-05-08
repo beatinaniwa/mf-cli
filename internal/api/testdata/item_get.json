@@ -1,0 +1,12 @@
+{
+  "id": "t93_uqoFUT_EnX85CJ16XA",
+  "name": "Consulting",
+  "code": "C-001",
+  "detail": "consulting fee",
+  "unit": "hour",
+  "price": "10000.25",
+  "quantity": "1",
+  "excise": "ten_percent",
+  "created_at": "2022-07-14 13:14:03 +0900",
+  "updated_at": "2023-01-27 16:19:56 +0900"
+}

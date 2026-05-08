@@ -35,6 +35,12 @@ func (e *APIError) Error() string {
 }
 
 // ParseErrorResponse parses an API error response body into an APIError.
+//
+// It tries the MoneyForward shape (`{"errors":[{"code":..,"message":..}]}`)
+// first and falls back to the OAuth-style shape used by 401/403 token
+// errors (`{"error":"insufficient_scope","error_description":"...",
+// "error_uri":"..."}`). Anything else is preserved verbatim in
+// RawResponse.
 func ParseErrorResponse(statusCode int, body []byte) *APIError {
 	apiErr := &APIError{
 		StatusCode: statusCode,
@@ -46,6 +52,41 @@ func ParseErrorResponse(statusCode int, body []byte) *APIError {
 		return apiErr
 	}
 
+	if detail, ok := parseOAuthErrorResponse(body); ok {
+		apiErr.Errors = []model.ErrorDetail{*detail}
+		// Preserve the original body so formatInvoiceAPIError can also
+		// detect the signal via raw substring matching.
+		apiErr.RawResponse = string(body)
+		return apiErr
+	}
+
 	apiErr.RawResponse = string(body)
 	return apiErr
+}
+
+// parseOAuthErrorResponse decodes an OAuth 2.0 RFC 6749 error body. It
+// returns (nil, false) when the body is not parseable JSON or has
+// neither an `error` nor `error_description` field. error_uri, when
+// present, is appended to the message in parentheses.
+func parseOAuthErrorResponse(body []byte) (*model.ErrorDetail, bool) {
+	var oauth struct {
+		Error            string `json:"error"`
+		ErrorDescription string `json:"error_description"`
+		ErrorURI         string `json:"error_uri"`
+	}
+	if err := json.Unmarshal(body, &oauth); err != nil {
+		return nil, false
+	}
+	if oauth.Error == "" && oauth.ErrorDescription == "" {
+		return nil, false
+	}
+	msg := oauth.ErrorDescription
+	if oauth.ErrorURI != "" {
+		if msg != "" {
+			msg = fmt.Sprintf("%s (see %s)", msg, oauth.ErrorURI)
+		} else {
+			msg = fmt.Sprintf("see %s", oauth.ErrorURI)
+		}
+	}
+	return &model.ErrorDetail{Code: oauth.Error, Message: msg}, true
 }

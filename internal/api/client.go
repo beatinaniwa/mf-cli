@@ -37,7 +37,7 @@ type DryRunOutput struct {
 	Body   json.RawMessage `json:"body,omitempty"`
 }
 
-// NewClient creates a new API client.
+// NewClient creates a new API client for the MoneyForward Accounting API.
 func NewClient(cfg *config.Config, debug bool) *Client {
 	return &Client{
 		httpClient: &http.Client{Timeout: 30 * time.Second},
@@ -45,6 +45,33 @@ func NewClient(cfg *config.Config, debug bool) *Client {
 		cfg:        cfg,
 		debug:      debug,
 	}
+}
+
+// NewInvoiceClient creates a new API client for the MoneyForward Invoice API.
+//
+// The base URL is derived from cfg.InvoiceBaseURL after passing through
+// config.NormalizeInvoiceBaseURL: a strict origin-only validation that
+// trims trailing slashes / "/api/v3" suffixes and rejects malformed
+// values. An empty cfg.InvoiceBaseURL falls back to the production
+// default (config.DefaultInvoiceBaseURL); any other invalid value is
+// returned as a hard error rather than silently rewritten, so a typo in
+// a test fixture cannot accidentally route requests to production.
+//
+// Resource methods on the returned *Client must build their request
+// path including the "/api/v3" prefix (the spec uses servers.url for
+// the prefix; CLI HTTP paths concatenate it explicitly to mirror the
+// accounting client style).
+func NewInvoiceClient(cfg *config.Config, debug bool) (*Client, error) {
+	normalized, err := config.NormalizeInvoiceBaseURL(cfg.InvoiceBaseURL)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{
+		httpClient: &http.Client{Timeout: 30 * time.Second},
+		baseURL:    normalized,
+		cfg:        cfg,
+		debug:      debug,
+	}, nil
 }
 
 // Do executes an HTTP request against the API with authentication, retry, and error handling.

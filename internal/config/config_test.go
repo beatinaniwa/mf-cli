@@ -13,6 +13,7 @@ func TestLoad_Defaults(t *testing.T) {
 	t.Setenv("MF_CLIENT_ID", "")
 	t.Setenv("MF_CLIENT_SECRET", "")
 	t.Setenv("MF_AUTH_PORT", "")
+	t.Setenv("MF_INVOICE_BASE_URL", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -22,6 +23,9 @@ func TestLoad_Defaults(t *testing.T) {
 	if cfg.BaseURL != "https://api-accounting.moneyforward.com" {
 		t.Errorf("BaseURL = %q, want %q", cfg.BaseURL, "https://api-accounting.moneyforward.com")
 	}
+	if cfg.InvoiceBaseURL != DefaultInvoiceBaseURL {
+		t.Errorf("InvoiceBaseURL = %q, want %q", cfg.InvoiceBaseURL, DefaultInvoiceBaseURL)
+	}
 	if cfg.AuthPort != 8089 {
 		t.Errorf("AuthPort = %d, want %d", cfg.AuthPort, 8089)
 	}
@@ -30,6 +34,139 @@ func TestLoad_Defaults(t *testing.T) {
 	}
 	if cfg.ClientSecret != "" {
 		t.Errorf("ClientSecret = %q, want empty", cfg.ClientSecret)
+	}
+}
+
+func TestLoad_InvoiceBaseURLFromConfigFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("MF_CONFIG_DIR", dir)
+	t.Setenv("MF_INVOICE_BASE_URL", "")
+
+	cfgData := map[string]any{
+		"invoice_base_url": "https://invoice.example.com",
+	}
+	data, err := json.Marshal(cfgData)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), data, 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned error: %v", err)
+	}
+	if cfg.InvoiceBaseURL != "https://invoice.example.com" {
+		t.Errorf("InvoiceBaseURL = %q, want %q", cfg.InvoiceBaseURL, "https://invoice.example.com")
+	}
+}
+
+func TestLoad_MFInvoiceBaseURLOverride(t *testing.T) {
+	t.Setenv("MF_CONFIG_DIR", t.TempDir())
+	t.Setenv("MF_INVOICE_BASE_URL", "https://override.example.com")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned error: %v", err)
+	}
+	if cfg.InvoiceBaseURL != "https://override.example.com" {
+		t.Errorf("InvoiceBaseURL = %q, want override", cfg.InvoiceBaseURL)
+	}
+}
+
+func TestLoad_MFInvoiceBaseURLEmpty_PreservesValue(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("MF_CONFIG_DIR", dir)
+	t.Setenv("MF_INVOICE_BASE_URL", "")
+
+	cfgData := map[string]any{
+		"invoice_base_url": "https://from-file.example.com",
+	}
+	data, err := json.Marshal(cfgData)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), data, 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned error: %v", err)
+	}
+	if cfg.InvoiceBaseURL != "https://from-file.example.com" {
+		t.Errorf("InvoiceBaseURL = %q, want config-file value (empty env should be ignored)", cfg.InvoiceBaseURL)
+	}
+}
+
+func TestLoad_PreservesInvalidInvoiceBaseURLAsIs(t *testing.T) {
+	// Load() is permissive: NormalizeInvoiceBaseURL is exercised in api.NewInvoiceClient,
+	// not here. A bad value should round-trip through Load without error so unrelated
+	// commands keep working.
+	dir := t.TempDir()
+	t.Setenv("MF_CONFIG_DIR", dir)
+	t.Setenv("MF_INVOICE_BASE_URL", "")
+
+	cfgData := map[string]any{
+		"invoice_base_url": "not-a-url",
+	}
+	data, err := json.Marshal(cfgData)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "config.json"), data, 0o644); err != nil {
+		t.Fatalf("WriteFile: %v", err)
+	}
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() returned error: %v", err)
+	}
+	if cfg.InvoiceBaseURL != "not-a-url" {
+		t.Errorf("InvoiceBaseURL = %q, want raw value preserved", cfg.InvoiceBaseURL)
+	}
+}
+
+func TestNormalizeInvoiceBaseURL(t *testing.T) {
+	cases := []struct {
+		name    string
+		raw     string
+		want    string
+		wantErr bool
+	}{
+		{"empty falls back to default", "", DefaultInvoiceBaseURL, false},
+		{"whitespace falls back to default", "   ", DefaultInvoiceBaseURL, false},
+		{"plain origin", "https://invoice.moneyforward.com", "https://invoice.moneyforward.com", false},
+		{"trailing slash trimmed", "https://invoice.moneyforward.com/", "https://invoice.moneyforward.com", false},
+		{"api/v3 suffix trimmed", "https://invoice.moneyforward.com/api/v3", "https://invoice.moneyforward.com", false},
+		{"api/v3 with trailing slash", "https://invoice.moneyforward.com/api/v3/", "https://invoice.moneyforward.com", false},
+		{"surrounding whitespace", "  https://invoice.moneyforward.com  ", "https://invoice.moneyforward.com", false},
+		{"http allowed", "http://localhost:1234", "http://localhost:1234", false},
+		{"bad scheme", "ftp://invoice.example.com", "", true},
+		{"missing host", "https://", "", true},
+		{"raw query rejected", "https://invoice.example.com?x=1", "", true},
+		{"force query (bare ?) rejected", "https://invoice.example.com/?", "", true},
+		{"fragment rejected", "https://invoice.example.com#frag", "", true},
+		{"userinfo rejected", "https://user:pass@invoice.example.com", "", true},
+		{"unexpected path rejected", "https://invoice.example.com/foo", "", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := NormalizeInvoiceBaseURL(tc.raw)
+			if tc.wantErr {
+				if err == nil {
+					t.Errorf("NormalizeInvoiceBaseURL(%q) error = nil, want error", tc.raw)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("NormalizeInvoiceBaseURL(%q) returned error: %v", tc.raw, err)
+			}
+			if got != tc.want {
+				t.Errorf("NormalizeInvoiceBaseURL(%q) = %q, want %q", tc.raw, got, tc.want)
+			}
+		})
 	}
 }
 

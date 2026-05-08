@@ -861,3 +861,86 @@ func TestStartCallbackServerAsync_StateMismatch(t *testing.T) {
 		t.Errorf("error should mention state mismatch, got: %v", res.Err)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// scope helper tests
+// ---------------------------------------------------------------------------
+
+func TestAllScopes_IncludesInvoiceReadAndWrite(t *testing.T) {
+	want := map[string]bool{
+		"mfc/invoice/data.read":  false,
+		"mfc/invoice/data.write": false,
+	}
+	for _, s := range AllScopes {
+		if _, ok := want[s]; ok {
+			want[s] = true
+		}
+	}
+	for s, found := range want {
+		if !found {
+			t.Errorf("AllScopes missing %q", s)
+		}
+	}
+}
+
+func TestDefaultScopes_DoesNotIncludeInvoice(t *testing.T) {
+	for _, s := range DefaultScopes {
+		if strings.HasPrefix(s, "mfc/invoice/") {
+			t.Errorf("DefaultScopes unexpectedly contains %q", s)
+		}
+	}
+}
+
+func TestHasScope_NilToken(t *testing.T) {
+	if HasScope(nil, "mfc/invoice/data.read") {
+		t.Error("HasScope(nil, ...) should be false")
+	}
+}
+
+func TestHasScope_EmptyTokenScopes(t *testing.T) {
+	tok := &Token{}
+	if HasScope(tok, "mfc/invoice/data.read") {
+		t.Error("HasScope on empty Scopes should be false")
+	}
+}
+
+func TestHasScope_BlankSearchScope(t *testing.T) {
+	tok := &Token{Scopes: []string{"mfc/invoice/data.read"}}
+	if HasScope(tok, "   ") {
+		t.Error("HasScope with blank scope should be false")
+	}
+}
+
+func TestHasScope_WhitespacePadded(t *testing.T) {
+	tok := &Token{Scopes: []string{"  mfc/invoice/data.read  "}}
+	if !HasScope(tok, "mfc/invoice/data.read") {
+		t.Error("HasScope should trim whitespace in stored scope")
+	}
+}
+
+func TestHasScope_CaseSensitive(t *testing.T) {
+	tok := &Token{Scopes: []string{"Mfc/Invoice/Data.Read"}}
+	if HasScope(tok, "mfc/invoice/data.read") {
+		t.Error("HasScope should be case-sensitive")
+	}
+}
+
+func TestHasScope_Duplicates(t *testing.T) {
+	tok := &Token{Scopes: []string{"mfc/invoice/data.read", "mfc/invoice/data.read"}}
+	if !HasScope(tok, "mfc/invoice/data.read") {
+		t.Error("HasScope should still return true for duplicated entries")
+	}
+}
+
+func TestHasAnyScope(t *testing.T) {
+	tok := &Token{Scopes: []string{"mfc/invoice/data.write"}}
+	if !HasAnyScope(tok, "mfc/invoice/data.read", "mfc/invoice/data.write") {
+		t.Error("HasAnyScope should match any scope present")
+	}
+	if HasAnyScope(tok, "mfc/invoice/data.read") {
+		t.Error("HasAnyScope must not match when no listed scope is present")
+	}
+	if HasAnyScope(nil, "x") {
+		t.Error("HasAnyScope(nil, ...) should be false")
+	}
+}

@@ -3,4 +3,7 @@ package main
 import _ "embed"
 
 //go:embed mf_openapi.yaml
-var embeddedSpec []byte
+var embeddedAccountingSpec []byte
+
+//go:embed iv_openapi.yaml
+var embeddedInvoiceSpec []byte
