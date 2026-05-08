@@ -1,0 +1,13 @@
+{
+  "department_id": "qwc4iT7ZrywxipJCOqtZQg",
+  "billing_date": "2024-04-01",
+  "title": "April invoice",
+  "items": [
+    {
+      "name": "Consulting",
+      "price": 10000.25,
+      "quantity": 1,
+      "excise": "ten_percent"
+    }
+  ]
+}

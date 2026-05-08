@@ -1,0 +1,30 @@
+{
+  "id": "dLyLiVH5XrNW9OdUw4aYHQ",
+  "pdf_url": "https://example.test/invoice.pdf",
+  "operator_id": "op-1",
+  "department_id": "qwc4iT7ZrywxipJCOqtZQg",
+  "member_id": "mem-1",
+  "member_name": "Member",
+  "partner_id": "95PHKI9_FeSw3coTj673Cg",
+  "partner_name": "Sample Corp",
+  "office_name": "My Office",
+  "office_detail": "Detail",
+  "title": "April invoice",
+  "billing_date": "2024-04-01",
+  "due_date": "2024-04-30",
+  "is_locked": false,
+  "items": [
+    {
+      "id": "bi-1",
+      "name": "Consulting",
+      "price": "10000",
+      "quantity": "1",
+      "excise": "ten_percent"
+    }
+  ],
+  "excise_price": "1000",
+  "subtotal_price": "10000",
+  "total_price": "11000",
+  "use_invoice_template": true,
+  "created_at": "2024-04-01T09:00:00+09:00"
+}

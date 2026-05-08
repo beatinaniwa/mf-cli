@@ -44,6 +44,17 @@ var DefaultScopes = []string{
 }
 
 // AllScopes contains all available scopes including write permissions.
+//
+// `mfc/invoice/data.read` and `mfc/invoice/data.write` cover the
+// MoneyForward Cloud Invoice API v3. Per the official scope guide,
+// `data.write` permits both reference and update access (GET/POST/PUT/
+// DELETE), while `data.read` is read-only.
+//
+// Note that Token.Scopes records the scopes *requested* during login,
+// not necessarily the scopes the OAuth provider granted. Preflight
+// checks based on Token.Scopes should therefore be treated as a hint
+// rather than authoritative — the API's `insufficient_scope` response
+// remains the final source of truth.
 var AllScopes = []string{
 	"mfc/accounting/offices.read",
 	"mfc/accounting/accounts.read",
@@ -57,6 +68,48 @@ var AllScopes = []string{
 	"mfc/accounting/voucher.write",
 	"mfc/accounting/trade_partners.write",
 	"mfc/accounting/transaction.write",
+	"mfc/invoice/data.read",
+	"mfc/invoice/data.write",
+}
+
+// Invoice scope constants for callers that want symbolic references
+// rather than hard-coded strings.
+const (
+	ScopeInvoiceRead  = "mfc/invoice/data.read"
+	ScopeInvoiceWrite = "mfc/invoice/data.write"
+)
+
+// HasScope reports whether the token's stored scope list contains the
+// given scope (case-sensitive after trimming surrounding whitespace).
+// A nil token returns false. A token with an empty Scopes slice also
+// returns false — callers wanting "unknown" semantics should check
+// len(token.Scopes) themselves and skip the preflight.
+func HasScope(token *Token, scope string) bool {
+	if token == nil {
+		return false
+	}
+	want := strings.TrimSpace(scope)
+	if want == "" {
+		return false
+	}
+	for _, s := range token.Scopes {
+		if strings.TrimSpace(s) == want {
+			return true
+		}
+	}
+	return false
+}
+
+// HasAnyScope reports whether the token has at least one of the given
+// scopes. Returns false for nil token, empty token.Scopes, or empty
+// scopes argument.
+func HasAnyScope(token *Token, scopes ...string) bool {
+	for _, s := range scopes {
+		if HasScope(token, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // GenerateCodeVerifier generates a PKCE code verifier (32 random bytes, base64url encoded).
